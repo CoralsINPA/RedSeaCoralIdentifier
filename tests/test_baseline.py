@@ -242,3 +242,28 @@ def test_cli_reports_a_missing_manifest_and_needs_a_command(tmp_path, monkeypatc
     assert "STOPPED" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_a_saved_baseline_made_with_other_crop_settings_is_refused(cfg):
+    run_baseline(cfg, encoder=FakeEncoder())
+    cfg.crops.background = "gray"  # same file names, other crops: the saved results are stale
+    with pytest.raises(BaselineError, match="crops.background"):
+        run_baseline(cfg, encoder=FakeEncoder())
+    with pytest.raises(BaselineError, match="crops.background"):
+        load_baseline(cfg)
+
+
+def test_a_saved_baseline_from_another_manifest_is_refused(cfg):
+    run_baseline(cfg, encoder=FakeEncoder())
+    manifest = pd.read_parquet(cfg.manifest_path)
+    manifest.loc[manifest["keep"].idxmax(), "keep"] = False  # the manifest was rebuilt
+    manifest.to_parquet(cfg.manifest_path, index=False)
+    with pytest.raises(BaselineError, match="1 predicted crop"):
+        run_baseline(cfg, encoder=FakeEncoder())
+
+
+def test_settings_that_do_not_change_results_still_load(cfg):
+    first = run_baseline(cfg, encoder=FakeEncoder())
+    cfg.zero_shot.batch_size = 7  # speed only
+    assert run_baseline(cfg, encoder=FakeEncoder()).status == "already_done"
+    assert load_baseline(cfg).uids == first.uids
