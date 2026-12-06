@@ -20,6 +20,7 @@ new folder.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -30,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from coralid.config import Config, ConfigError
-from coralid.mask_compare import SegmentationComparison, compare_segmentations
+from coralid.mask_compare import FAIL, SegmentationComparison, compare_segmentations
 from coralid.masks import json_name_for, load_mask_json
 from coralid.orientation import PORTRAIT, orientation_of
 from coralid.reports import new_report_folder
@@ -86,6 +87,38 @@ def choose_check_photos(
     if portrait and not set(portrait) & set(chosen) and chosen:
         chosen[-1] = portrait[0]  # swap the last pick for a portrait photo
     return sorted(chosen)
+
+
+SAME, DIFFERS, ABSENT = "same", "differs", "no photo in the run's folder"
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def photo_identity(
+    names: Sequence[str], check_dir: str | os.PathLike[str], run_dir: str | os.PathLike[str]
+) -> dict[str, str]:
+    """For each photo: is the check's copy the same file as the run's own (`data_all`)?
+
+    The active run's masks were made from the run's photo folder; the check segments its copy in
+    another folder (`data_50`). If the two files differ, the check compares masks of two
+    different pictures. `same` / `differs` by SHA-256, or `no photo in the run's folder`.
+    """
+    out = {}
+    for name in names:
+        theirs, ours = Path(check_dir) / name, Path(run_dir) / name
+        if Path(check_dir).resolve() == Path(run_dir).resolve():
+            out[name] = SAME
+        elif not ours.is_file():
+            out[name] = ABSENT
+        else:
+            out[name] = SAME if _sha256(theirs) == _sha256(ours) else DIFFERS
+    return out
 
 
 # --------------------------------------------------------------------------- the whole check
@@ -145,6 +178,19 @@ def run_segmentation_check(
     if result.failures:
         shown = "; ".join(f"{f['image']}: {f['error']}" for f in result.failures[:3])
         comparison.reasons.append(f"segmentation errors: {shown}")
+    identity = photo_identity(names, scratch.images_dir, cfg.images_dir)
+    comparison.summary["photo_identity"] = {
+        k: sum(1 for v in identity.values() if v == k) for k in sorted(set(identity.values()))
+    }
+    differ = sorted(name for name, v in identity.items() if v == DIFFERS)
+    if differ:
+        comparison.verdict = FAIL
+        comparison.reasons.insert(
+            0,
+            f"{len(differ)} check photo(s) are not the same file as the run's own ({differ[:3]}): "
+            f"{scratch.images_dir.name} and {cfg.images_dir.name} differ, so the masks of two "
+            "different pictures were compared",
+        )
     return SegmentationCheck(comparison, result, scratch, names)
 
 

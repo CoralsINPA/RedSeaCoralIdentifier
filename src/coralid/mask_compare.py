@@ -155,6 +155,8 @@ class SegmentationComparison:
             f"large masks (area >= {min_area:,.0f}) {pct(s['share_found_large'])}",
             "mean best IoU of a saved mask: " + ("n/a" if iou is None else f"{iou:.3f}"),
         ]
+        if "photo_identity" in s:
+            lines.append(f"check photos against the run's own photos: {s['photo_identity']}")
         return lines + [f"  - {reason}" for reason in self.reasons]
 
 

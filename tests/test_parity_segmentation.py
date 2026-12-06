@@ -434,3 +434,43 @@ def test_the_report_lines_give_the_numbers_a_person_pastes_back():
     assert lines[1] == "masks: 10 saved, 10 new (x1.00)"
     assert "all masks 100.0%, large masks (area >= 25,000) 100.0%" in lines[2]
     assert lines[3] == "mean best IoU of a saved mask: 0.990"
+
+
+def test_check_photos_must_be_the_same_files_as_the_active_runs_photos(tmp_path):
+    cfg, names = run_with_photos(tmp_path, n_landscape=2, n_portrait=0)
+    cfg.filters.min_area = MIN_AREA
+    photo_files(cfg, "data_50", names)
+    photo_files(cfg, "data_all", names)  # the same bytes: identical photos
+    generator = ScriptedGenerator(saved_records(cfg, sorted(names)))
+    check = run_segmentation_check(
+        cfg, n=2, photos_dir="data_50", image_names=names, generator=generator
+    )
+    assert check.verdict == PASS
+    assert check.comparison.summary["photo_identity"] == {"same": 2}
+
+    # data_50 holds another picture under the same name: masks would be compared across photos
+    cfg2, names2 = run_with_photos(tmp_path / "b", n_landscape=2, n_portrait=0)
+    cfg2.filters.min_area = MIN_AREA
+    photo_files(cfg2, "data_50", names2)
+    photo_files(cfg2, "data_all", names2)
+    other = cfg2.data_root / "data_all" / names2[0]
+    other.write_bytes(other.read_bytes() + b"\0")  # a different file
+    generator = ScriptedGenerator(saved_records(cfg2, sorted(names2)))
+    check = run_segmentation_check(
+        cfg2, n=2, photos_dir="data_50", image_names=names2, generator=generator
+    )
+    assert check.verdict == FAIL
+    assert check.comparison.summary["photo_identity"] == {"differs": 1, "same": 1}
+    assert any(names2[0] in r and "not the same file" in r for r in check.comparison.reasons)
+
+
+def test_photo_identity_is_not_checked_when_the_active_photo_is_absent(tmp_path):
+    cfg, names = run_with_photos(tmp_path, n_landscape=2, n_portrait=0)
+    cfg.filters.min_area = MIN_AREA
+    photo_files(cfg, "data_50", names)
+    generator = ScriptedGenerator(saved_records(cfg, sorted(names)))
+    check = run_segmentation_check(
+        cfg, n=2, photos_dir="data_50", image_names=names, generator=generator
+    )
+    assert check.verdict == PASS  # nothing to compare against: noted, not failed
+    assert check.comparison.summary["photo_identity"] == {"no photo in the run's folder": 2}
