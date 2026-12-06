@@ -6,6 +6,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 
 1. **Current understanding** (below): the short version, updated every session.
 2. `sessions/`, newest first: what each session did, verified and concluded.
+   - `sessions/2026-12-06_code_review.md`: code review for silent biases (blur measure, near-duplicates in the probe, stale baseline reuse, containment, CoralSCOP on CPU and empty photos, the data-root marker, package data); seven `fix/*` branches with tests; the Colab steps still to run.
    - `sessions/2026-10-13_detach_exploration_remove_v2.md`: V2 and the old Millepora audit excluded; embeddings and clustering detached into `coralid.explore`; the notebooks renumbered 01-04 plus `notebooks/explore/embeddings.ipynb`; the blind review now draws only from the 20-genus baseline and records its source; the provenance table of what `coralid` took from V2; the end-to-end run to ask the user for.
    - `sessions/2026-10-12_stage_C2.md`: Stage C2 (the five thin notebooks, the segmentation check of the real CoralSCOP, the README quickstart, the stale-clone fix of the bootstrap cell); dry-run on a synthetic Drive only; what each dry run covered and could not; the end-to-end run to do before `notebooks/legacy/` is deleted.
    - `sessions/2026-10-12_stage_C1.md`: Stage C1 (segmentation, DINO embeddings, probe, clustering, plots, the Colab setup and the full CLI); library code with synthetic tests, nothing has run on real data or a GPU yet; the Stage C2 plan.
@@ -27,7 +28,7 @@ The snapshots were imported from the claude.ai project memory on 2026-10-11.
 
 ## Current understanding
 
-Last updated 2026-10-13 (V2 excluded, exploration detached).
+Last updated 2026-12-06 (code review; earlier: 2026-10-13, V2 excluded, exploration detached).
 
 **Pipeline**
 - **Decided 2026-10-11:** the final label set is the **20 hard genera**. The main line is the WC path: `weak_classification.ipynb`, BioCLIP-FT zero-shot over CoralSCOP masks from run `iou60_sta55_pts32` (44,211 masks, about 14,224 crops after filtering).
@@ -72,11 +73,26 @@ Last updated 2026-10-13 (V2 excluded, exploration detached).
   - the baseline notebook (then `03_zero_shot`, now `02_zero_shot`) in full and the first cells of the expert-review notebook (then `04`, now `03_expert_review`: the portrait-impact report) (`sessions/2026-10-12_baseline_run.md`). The 16 / 2 split of `unidentifiable` / `MISSING_LABEL` is confirmed.
   
   The blind review export and its scoring (in `03_expert_review`) haven't run on real data.
-- **Found, not fixed (C1, see `sessions/2026-10-12_stage_C1.md`):** CoralSCOP's loader has no `map_location`; it is unknown whether the generator can raise for a photo with no masks. (The submodule's `__pycache__` no longer dirties `git status`: `ignore = untracked` in `.gitmodules`.) **C2:** the segmentation check's PASS / WARN / FAIL limits are guesses, and `data_50` is assumed to hold the same files as `data_all`.
-- **Found, not fixed:** SAM's bbox is one pixel short (`w = right - left`), a black photo pixel inside a mask counts as not visible, running WC cell 14 overwrites a CSV and a PNG on Drive, `configs/` is not part of a non-editable install (see the two Stage sessions).
+- **Fixed on branches, not yet merged (2026-12-06, `sessions/2026-12-06_code_review.md`):**
+  - `fix/baseline-stale-check`: refuses saved results made with other settings or another manifest.
+  - `fix/baseline-fingerprint` (on top of the previous one): the resume fingerprint hashes the prompt text and model id.
+  - `fix/near-duplicate-leakage`: `coralid.near_duplicates` (label-free check), and probe folds by photo group with a leak count.
+  - `fix/coralscop-cpu-and-empty-photo`: `map_location`, and a photo with no masks no longer raises.
+  - `fix/data-root-marker`: create the marker on Drive **before** merging.
+  - `fix/segcheck-photo-identity`: `data_50` vs `data_all` hash check.
+  - `fix/genera-package-data`: `genera.yaml` is package data.
+- **Found, not fixed:**
+  - **The blur measure responds to the mask outline:** the unidentifiable landscape expert crops are *sharper* by it (median 996 vs 520).
+  - **Containment can drop a colony for a fragment:** 628 removed masks were ≥2× their remover, 24 colonies were lost entirely.
+  - **SigLIP gets BioCLIP's logit scale;** the 0.85 cut-offs assume BioCLIP.
+  - **A second prompt set can't be run** (the features file name has no prompt set).
+  - **Legacy WC cell 14 overwrites a CSV and a PNG** on Drive.
+  - **The segmentation check's limits** are untested at the margin.
+- **Not bugs in effect:** SAM's bbox one pixel short (5% padding covers it on every kept crop), and a black photo pixel counting as not visible (500 px cut-off against masks of ≥ 25,000).
 - **Outputs not to trust:** `cleaned_images_crops/`, `cleaned_jsons_filtered/` and the bbox DINOv2 features. All three cut crops from the wrong part of the photo.
 
 **Next**
+- **2026-12-06:** run the Colab cells of `sessions/2026-12-06_code_review.md` (near-duplicates, interior focus of the expert crops, CoralSCOP on CPU, logit scales and model revisions), then decide the blur measure and the containment rule, and merge the `fix/*` branches (the marker first).
 - The full organization, Stages A1 -> C of `docs/agent_prompts/implement_organization_plan.md` is written, and the baseline has run (2026-10-12). **Next: one end-to-end run in Colab, to ask the user for:** (1) `01_segment_and_filter`, all cells, GPU runtime, about 12 min (paste back the status line, the segmentation check's verdict and table, the funnel); (2) `02_zero_shot`, all cells, about 10 min (it loads the existing baseline; the landscape expert line must read 34/51 = 66.7%); (3) optionally `notebooks/explore/embeddings.ipynb` on the BioCLIP features (about 15-25 min on a CPU). Exact steps and what to paste back are in `sessions/2026-10-13_detach_exploration_remove_v2.md`. After the user confirms it, `notebooks/legacy/` can go. The blind review export of `03_expert_review` is on hold (`RUN_EXPORT = False`), to be combined with the larger expert set of algorithm idea 1.1 so Assaf reviews once.
 - The 20-genus run on all images is the **new baseline** (`<run>/predictions/` and `<run>/features/`). It builds on the manifest that Check C saved to `<run>/manifest/`. Report its expert results for landscape and portrait rows apart: Assaf labeled crops cut by the legacy code, which were mis-cut on portrait photos.
 - **Millepora, redone:** the blind sheet (drawn only from the 20-genus baseline, source recorded and checked at scoring), the scoring (precision, miss rate and recall with intervals, the analyst against Assaf, what the false positives really are) and the portrait re-review are built. Nothing from the old audit is reused.
