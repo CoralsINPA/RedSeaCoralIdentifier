@@ -425,6 +425,9 @@ def _stub_segment_anything(root, calls):
     class Model:
         mask_decoder = types.SimpleNamespace(cate_prediction_head=object())
 
+        def load_state_dict(self, state, strict):
+            calls["state"], calls["strict"] = state, strict
+
         def to(self, device):
             calls["device"] = device
             return self
@@ -441,6 +444,9 @@ def _stub_segment_anything(root, calls):
         def __init__(self, **kwargs):
             calls["generator"] = kwargs
 
+        def _process_crop(self, crop_boxes):
+            return {"crop_boxes": crop_boxes}
+
     package = types.ModuleType("segment_anything")
     package.__file__ = str(root / "segment_anything" / "__init__.py")
     package.sam_model_registry = {"vit_b": builder}
@@ -448,14 +454,38 @@ def _stub_segment_anything(root, calls):
     return package
 
 
-def test_build_generator_uses_the_legacy_settings_and_a_strict_load(tmp_path, clean_modules):
+@pytest.fixture
+def fake_torch(monkeypatch):
+    """A stand-in `torch`: records `torch.load`, has no GPU, and makes numpy zeros."""
+    calls = {}
+
+    def load(path, map_location=None):
+        calls["load"] = (path, map_location)
+        return {"weights": 1}
+
+    torch = types.ModuleType("torch")
+    torch.load = load
+    torch.cuda = types.SimpleNamespace(is_available=lambda: False)
+    torch.int64 = np.int64
+    torch.zeros = lambda shape, dtype=None: np.zeros(shape, dtype=dtype)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    return calls
+
+
+def test_build_generator_uses_the_legacy_settings_and_a_strict_load(
+    tmp_path, clean_modules, fake_torch
+):
     root = _fake_coralscop(tmp_path / "CoralSCOP")
     checkpoint = tmp_path / "vit_b_coralscop.pth"
     checkpoint.write_bytes(b"weights")
     calls = {}
     sys.modules["segment_anything"] = _stub_segment_anything(root, calls)
-    build_generator(SamConfig(), checkpoint, device="cpu", coralscop_root=root)
-    assert calls["checkpoint"] == str(checkpoint)  # the builder loads it with strict=True
+    build_generator(SamConfig(), checkpoint, coralscop_root=root)
+    # the builder loads nothing (CoralSCOP's own torch.load has no map_location); coralid loads
+    # the weights onto the device, strictly
+    assert calls["checkpoint"] == ""
+    assert fake_torch["load"] == (str(checkpoint), "cpu")
+    assert calls["state"] == {"weights": 1} and calls["strict"] is True
     assert calls["device"] == "cpu" and calls["eval"] is True
     assert calls["generator"] == {
         "model": calls["generator"]["model"],
@@ -468,7 +498,25 @@ def test_build_generator_uses_the_legacy_settings_and_a_strict_load(tmp_path, cl
     }
 
 
-def test_build_generator_needs_the_checkpoint_and_the_coral_head(tmp_path, clean_modules):
+def test_a_photo_where_no_crop_finds_a_mask_gives_empty_boxes_of_the_right_shape(
+    tmp_path, clean_modules, fake_torch
+):
+    root = _fake_coralscop(tmp_path / "CoralSCOP")
+    checkpoint = tmp_path / "w.pth"
+    checkpoint.write_bytes(b"w")
+    sys.modules["segment_anything"] = _stub_segment_anything(root, {})
+    generator = build_generator(SamConfig(), checkpoint, device="cpu", coralscop_root=root)
+    # CoralSCOP stores an empty crop's boxes as torch.tensor([]): shape (0,), which made
+    # box_area raise IndexError once every crop of a photo was empty
+    empty = generator._process_crop(np.array([]))
+    assert empty["crop_boxes"].shape == (0, 4) and empty["crop_boxes"].dtype == np.int64
+    boxes = np.array([[0, 0, 10, 10]])
+    assert generator._process_crop(boxes)["crop_boxes"] is boxes  # a crop with masks: untouched
+
+
+def test_build_generator_needs_the_checkpoint_and_the_coral_head(
+    tmp_path, clean_modules, fake_torch
+):
     root = _fake_coralscop(tmp_path / "CoralSCOP")
     calls = {}
     sys.modules["segment_anything"] = _stub_segment_anything(root, calls)

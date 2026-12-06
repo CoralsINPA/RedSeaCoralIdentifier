@@ -23,7 +23,8 @@ the first two go to `<run>/segmentation/extras/<stem>.npz`.
 CoralSCOP is not stock SAM: its `segment_anything` has a coral/background head. It is imported
 from the `third_party/CoralSCOP` submodule, in `load_coralscop` and nowhere else, and that
 function refuses to go on if the module came from anywhere else (pip's `segment-anything`, say).
-The checkpoint is loaded strictly: there is no `strict=False` fallback.
+The checkpoint is loaded strictly (there is no `strict=False` fallback), by `coralid` with a
+`map_location`, so it also loads on a CPU runtime.
 """
 
 from __future__ import annotations
@@ -116,16 +117,21 @@ def build_generator(
 ) -> MaskGenerator:
     """Load the CoralSCOP checkpoint and build the automatic mask generator of CM cell 7.
 
-    The checkpoint is loaded with `strict=True` by CoralSCOP's own builder; a mismatch raises.
-    A missing file is an error too (the builder would silently return an untrained model).
+    The weights are loaded here, not by CoralSCOP's builder, because its builder calls
+    `torch.load(f)` with no `map_location`: a checkpoint saved from a GPU then fails on a CPU
+    runtime. They are loaded onto `device` and into the model with `strict=True`; a mismatch
+    raises. A missing file is an error too (the builder would silently return an untrained model).
+
+    The generator is CoralSCOP's, with one repair (`_coralscop_generator`): a photo on which
+    every crop finds no mask returns no masks instead of raising.
     """
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
         raise FileNotFoundError(f"CoralSCOP checkpoint not found: {checkpoint}")
     segment_anything = load_coralscop(coralscop_root)
-    if device is None:
-        import torch
+    import torch
 
+    if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
     try:
         builder = segment_anything.sam_model_registry[sam.model_type]
@@ -133,12 +139,15 @@ def build_generator(
         known = sorted(segment_anything.sam_model_registry)
         raise SegmentationError(f"Unknown sam.model_type {sam.model_type!r}; use {known}") from None
     logger.info("Loading CoralSCOP %s from %s on %s", sam.model_type, checkpoint, device)
-    model = builder(checkpoint=str(checkpoint))
+    model = builder(checkpoint="")  # "" is neither a file nor a folder: the builder loads nothing
     if not hasattr(model.mask_decoder, "cate_prediction_head"):
         raise SegmentationError("This segment_anything model has no coral/background head")
+    state_dict = torch.load(str(checkpoint), map_location=device)
+    model.load_state_dict(state_dict, strict=True)
     model.to(device=device)
     model.eval()
-    return segment_anything.SamAutomaticMaskGenerator(
+    generator_class = _coralscop_generator(segment_anything.SamAutomaticMaskGenerator, torch)
+    return generator_class(
         model=model,
         points_per_side=sam.points_per_side,
         pred_iou_thresh=sam.pred_iou_thresh,
@@ -147,6 +156,32 @@ def build_generator(
         crop_n_points_downscale_factor=sam.crop_n_points_downscale_factor,
         min_mask_region_area=sam.min_mask_region_area,
     )
+
+
+def _coralscop_generator(base: type, torch: Any) -> type:
+    """CoralSCOP's generator, made to return no masks for a photo where no crop finds one.
+
+    For a crop with no mask CoralSCOP stores its crop boxes as `torch.tensor([])`, shape (0,).
+    If every crop of a photo is like that, the boxes stay one-dimensional and
+    `box_area(data["crop_boxes"])` raises `IndexError` (`crop_n_layers=1` gives 5 crops), so the
+    photo would fail on every retry and never get its `"no masks"` JSON. The repair gives an
+    empty crop the (0, 4) shape a non-empty one has; nothing changes for a crop with masks.
+    """
+
+    class CoralscopGenerator(base):  # type: ignore[misc, valid-type]
+        def _process_crop(self, *args: Any, **kwargs: Any) -> Any:
+            data = super()._process_crop(*args, **kwargs)
+            fix_empty_crop_boxes(data, torch)
+            return data
+
+    return CoralscopGenerator
+
+
+def fix_empty_crop_boxes(data: Any, torch: Any) -> None:
+    """Give an empty crop's `crop_boxes` the shape (0, 4), in place (see `_coralscop_generator`)."""
+    boxes = data["crop_boxes"]
+    if getattr(boxes, "ndim", 2) == 1 and len(boxes) == 0:
+        data["crop_boxes"] = torch.zeros((0, 4), dtype=torch.int64)
 
 
 # --------------------------------------------------------------------------- one image
