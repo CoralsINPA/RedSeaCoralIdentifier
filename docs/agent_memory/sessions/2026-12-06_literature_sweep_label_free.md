@@ -1,9 +1,9 @@
-# 2026-12-06: Literature sweep, re-planned for no expert labels
+# 2026-12-06: Literature sweep, re-planned for no new expert labels
 
 ## What was done
 - Two literature sweeps (web, arXiv, GitHub, Hugging Face) on the ten questions of the algorithm plan: reject / open set, labels from clusters, few-shot probes, calibration and label shift, grouped output and taxonomy, resolution, active learning, small-test evaluation, Red Sea data, newer backbones.
 - Read `CLAUDE.md`, this folder's `README.md`, `docs/algorithm_ideas.md` and `docs/clustering_results.md` first.
-- The user then set the working assumption: **no expert labels.** No new expert labeling rounds are planned, and the 77-row expert CSV is not used as evidence for any decision. The recommendations were redone for that setting.
+- The user then set the working assumption: **no new expert labels.** The existing expert set stays usable. The recommendations were redone for that setting: the expert set becomes a fixed test that nothing is trained or tuned on.
 - Proposed changes to `docs/algorithm_ideas.md` are in its new section "Proposed (2026-12-06): a label-free plan". Nothing there is decided.
 
 ## Verified (by reading the source, not a search snippet)
@@ -20,18 +20,19 @@
 - **ATC** (Garg et al., arXiv 2201.04234, abstract): estimates accuracy on unlabeled data from a confidence threshold learned on labeled source data; the authors prove it cannot work under every shift.
 
 ## Conclusions
-1. Without labels, the useful steps are: fix the label space (merge Favia into Dipsastraea, add named non-coral prompts summed into `p_other`), a gate trained on clusters a non-expert can name (substrate, giant clams), ZLaP, and a grouped output for the massive complex.
-2. **The only labeled check available is external:** run our pipeline on ReefNet's Al-Wajh images and match masks to its point labels. It covers 11 genera, but not the massive complex beyond Favites and Goniastrea.
-3. Plan steps 0 (expert names clusters), 2 (probe), 4 (blind test) cannot run as written. Step 3 (agreement flag) is weak even with labels.
+1. With no new labels, the useful steps are: fix the label space (merge Favia into Dipsastraea, add named non-coral prompts summed into `p_other`), a gate trained on clusters a non-expert can name (substrate, giant clams), ZLaP, and a grouped output for the massive complex.
+2. **Two tests:** the existing expert set (51 scorable landscape rows; read as a list of crops fixed and broken, since only about a 17-point overall change is statistically clear; the only local test of the massive complex), and ReefNet's Al-Wajh set, run through our pipeline with masks matched to its point labels (11 genera, but not the massive complex beyond Favites and Goniastrea). Settings are fixed in advance or tuned on Al-Wajh, never on the expert set.
+3. Plan steps 0 (expert names clusters) and 2 (probe: 1-7 labels per genus) cannot run as written; step 4 (blind test) shrinks to the existing set. Step 3 (agreement flag) is weak even with labels.
 4. Drop per-genus logit bias toward the survey and per-genus thresholds.
 5. Per-site genus proportions can only be raw classify-and-count, without confidence intervals. Don't use adjusted counts or EM.
-6. Without local labels, no accuracy figure for Eilat crops can be claimed.
+6. The only local accuracy figure is the expert set's, with a wide interval (today 34/51 = 66.7%, 95% 53-78%). No per-genus accuracy can be claimed.
 
 ## Open questions
 - Was the BioCLIP-FT checkpoint trained on any Al-Wajh images? ReefNet uses Al-Wajh as a held-out test, so probably not. Check before using Al-Wajh to compare methods.
 - Do the Eilat National Monitoring Program reports use Favia or Dipsastraea? Not read; only a 2025 paper citing them was.
 - Can a non-expert reliably separate bare substrate and clams from coral in our crops? Plausible, not measured.
-- End goal (idea 1.5): per-colony labels or per-site proportions. Still open; without labels, proportions come without intervals.
+- How were the 80 reviewed crops chosen? `assaf_review_confusion_matrix.md` calls them a random review sample. If so, the set gives an unbiased (if wide) overall accuracy estimate.
+- End goal (idea 1.5): per-colony labels or per-site proportions. Still open; without new labels, proportions come without intervals.
 
 ## Not read (coverage gaps)
 TCM, COOkeD, the conformal prediction papers, ProbCover, BBSE, Saerens EM, Guo et al., ReefCloud, CoralNet-Toolbox, MERMAID, the CoralscapesV2 class list, ReefNet appendix D.4 (cut off), and the NMP reports themselves. The first sweep's "Favites→Goniastrea, Leptastrea→Gardineroseris" failure list was not found in ReefNet v4 (not disproven).

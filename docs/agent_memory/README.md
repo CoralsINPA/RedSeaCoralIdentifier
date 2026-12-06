@@ -6,7 +6,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 
 1. **Current understanding** (below): the short version, updated every session.
 2. `sessions/`, newest first: what each session did, verified and concluded.
-   - `sessions/2026-12-06_literature_sweep_label_free.md`: literature sweep on the ten plan questions, redone under the assumption of no expert labels; a proposed label-free plan (label space, gate from obvious clusters, ZLaP, an external check on ReefNet's Red Sea Al-Wajh set, grouped output), what was verified and what was not read.
+   - `sessions/2026-12-06_literature_sweep_label_free.md`: literature sweep on the ten plan questions, redone under the assumption of no new expert labels (the existing set is kept as a fixed test); a proposed label-free plan (label space, gate from obvious clusters, ZLaP, an external check on ReefNet's Red Sea Al-Wajh set, grouped output), what was verified and what was not read.
    - `sessions/2026-10-13_detach_exploration_remove_v2.md`: V2 and the old Millepora audit excluded; embeddings and clustering detached into `coralid.explore`; the notebooks renumbered 01-04 plus `notebooks/explore/embeddings.ipynb`; the blind review now draws only from the 20-genus baseline and records its source; the provenance table of what `coralid` took from V2; the end-to-end run to ask the user for.
    - `sessions/2026-10-12_stage_C2.md`: Stage C2 (the five thin notebooks, the segmentation check of the real CoralSCOP, the README quickstart, the stale-clone fix of the bootstrap cell); dry-run on a synthetic Drive only; what each dry run covered and could not; the end-to-end run to do before `notebooks/legacy/` is deleted.
    - `sessions/2026-10-12_stage_C1.md`: Stage C1 (segmentation, DINO embeddings, probe, clustering, plots, the Colab setup and the full CLI); library code with synthetic tests, nothing has run on real data or a GPU yet; the Stage C2 plan.
@@ -93,9 +93,9 @@ Last updated 2026-10-13 (V2 excluded, exploration detached).
   - But 7 of the 16 were mis-cut portrait crops, so check the 9 landscape ones first.
 
 **Update 2026-12-06 (literature sweep)**
-- Working assumption from the user: **no expert labels** (no new rounds; the 77-row expert CSV is not used as evidence).
-- A label-free plan is proposed, not decided, in `docs/algorithm_ideas.md` ("Proposed (2026-12-06)"). Plan steps 0, 2 and 4 of 2026-10-14 need the expert and cannot run as written.
-- The only labeled check found is external: ReefNet's public Red Sea set (Al-Wajh), which covers 11 of the 20 genera and none of the massive complex beyond Favites and Goniastrea.
+- Working assumption from the user: **no new expert labels.** The existing expert set stays usable, as a fixed test that nothing is trained or tuned on.
+- A label-free plan is proposed, not decided, in `docs/algorithm_ideas.md` ("Proposed (2026-12-06)"). Plan steps 0 and 2 of 2026-10-14 need new expert labels and cannot run as written; step 4 shrinks to the existing set.
+- A second labeled test is external: ReefNet's public Red Sea set (Al-Wajh), which covers 11 of the 20 genera and none of the massive complex beyond Favites and Goniastrea. The expert set stays the only local test of the massive complex.
 
 **Constraints**
 - The repo is **public**, so nothing private goes in this folder.
