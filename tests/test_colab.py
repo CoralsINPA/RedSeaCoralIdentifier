@@ -12,6 +12,8 @@ import coralid
 from coralid import colab
 from coralid.colab import (
     BOOTSTRAP_CELL,
+    MARKER_NAME,
+    TEAM_FOLDER_ID,
     activate_editable_install,
     check_data_root,
     git_steps,
@@ -22,6 +24,7 @@ from coralid.colab import (
     restart_message,
     setup,
     stale_session_message,
+    write_marker,
 )
 
 
@@ -29,6 +32,7 @@ from coralid.colab import (
 def data_root(tmp_path):
     root = tmp_path / "CoralsMasking"
     (root / "results_all").mkdir(parents=True)
+    write_marker(root)
     return root
 
 
@@ -52,6 +56,41 @@ def test_a_data_root_without_results_all_means_the_wrong_account(tmp_path):
 
 def test_the_checks_pass_for_the_real_layout(data_root):
     check_data_root(data_root)
+
+
+def test_an_old_copy_of_the_folder_without_the_marker_is_refused(tmp_path):
+    """2026-12-02: another account has an old January copy with results_all/ at the same path."""
+    old_copy = tmp_path / "CoralsMasking"
+    (old_copy / "results_all").mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match=MARKER_NAME) as err:
+        check_data_root(old_copy)
+    text = str(err.value)
+    assert "Google account" in text and "Disconnect and delete runtime" in text
+    check_data_root(old_copy, require_marker=False)  # the check can be switched off
+
+
+def test_a_marker_that_names_another_folder_is_refused(tmp_path):
+    root = tmp_path / "CoralsMasking"
+    (root / "results_all").mkdir(parents=True)
+    (root / MARKER_NAME).write_text('{"drive_folder_id": "someone-elses"}')
+    with pytest.raises(FileNotFoundError, match="names another folder"):
+        check_data_root(root)
+    (root / MARKER_NAME).write_text("not json")
+    with pytest.raises(FileNotFoundError, match="cannot be read"):
+        check_data_root(root)
+
+
+def test_write_marker_creates_the_file_once_and_never_overwrites(tmp_path):
+    root = tmp_path / "CoralsMasking"
+    root.mkdir()
+    path = write_marker(root)
+    assert path == root / MARKER_NAME
+    assert TEAM_FOLDER_ID in path.read_text()
+    path.write_text(path.read_text() + " ")
+    before = path.read_text()
+    with pytest.raises(FileExistsError):
+        write_marker(root)
+    assert path.read_text() == before
 
 
 # ------------------------------------------------------------------------- command lists

@@ -3,9 +3,12 @@
 `setup()` is the setup cell of the notebooks in one call. In order, it:
 
 1. mounts Drive and sets `CORALID_DATA_ROOT` (the data location every other module reads);
-2. checks the data root: the folder must exist, **and** it must hold `results_all/`. The second
-   check exists because Drive was once mounted with the wrong Google account, whose own folder at
-   the same path was empty, so everything looked missing;
+2. checks the data root: the folder must exist, it must hold `results_all/`, and it must hold the
+   marker file `coralid_data_root.json` naming the team folder. The second check exists because
+   Drive was once mounted with a Google account whose own folder at that path was empty. The
+   third because another account has an old (January 2026) **copy** of the folder at the same
+   path: it has `results_all/`, so the setup passed and later cells failed with "not found".
+   Only the team folder holds the marker;
 3. clones this repository with its submodules (CoralSCOP), or updates the clone, and runs
    `pip install -e` with the requested extras. A plain `pip install git+https://...` would miss
    `configs/` and the submodule;
@@ -31,6 +34,7 @@ from __future__ import annotations
 import glob
 import importlib
 import importlib.util
+import json
 import os
 import site
 import subprocess
@@ -48,6 +52,9 @@ DEFAULT_REPO_DIR = "/content/RedSeaCoralIdentifier"
 DRIVE_MOUNT = "/content/drive"
 DATA_ROOT_ENV = "CORALID_DATA_ROOT"  # the same variable as `coralid.config.DATA_ROOT_ENV`
 LOADED_COMMIT_ENV = "CORALID_LOADED_COMMIT"  # the commit this Python process activated
+MARKER_NAME = "coralid_data_root.json"  # in the team's data folder only, never in a copy of it
+TEAM_FOLDER_NAME = "CoralsMasking"
+TEAM_FOLDER_ID = "1LtqWRm2vieTbUGgb1ISfsqVD-g-urPRY"  # the team's live folder on Drive
 
 KNOWN_EXTRAS = ("clip", "dino", "segment", "cluster", "probe", "viz", "dev")
 # Packages that are usually already loaded in a Colab session: replacing one needs a restart.
@@ -109,8 +116,60 @@ env = setup(
 """
 
 
-def check_data_root(data_root: str | os.PathLike[str]) -> None:
-    """Raise `FileNotFoundError` unless `data_root` exists and holds `results_all/`."""
+def marker_text() -> str:
+    """The contents of the marker file that identifies the team's data folder."""
+    body = {
+        "kind": "coralid_data_root",
+        "team_folder": TEAM_FOLDER_NAME,
+        "drive_folder_id": TEAM_FOLDER_ID,
+        "note": "Marks the team's live data folder for coralid.colab.setup(). Do not copy it into "
+        "other folders.",
+    }
+    return json.dumps(body, indent=2) + "\n"
+
+
+def write_marker(data_root: str | os.PathLike[str]) -> Path:
+    """Create the marker file in `data_root` (once: an existing marker is never replaced)."""
+    path = Path(data_root) / MARKER_NAME
+    with open(path, "x", encoding="utf-8") as f:  # "x": FileExistsError if it is there
+        f.write(marker_text())
+    return path
+
+
+def _wrong_account_hint() -> str:
+    return (
+        "Most likely Drive is mounted with a different Google account than the one that owns the "
+        "team folder: Runtime > Disconnect and delete runtime, run this cell again and choose "
+        "the team account. Otherwise fix DATA_ROOT."
+    )
+
+
+def check_marker(data_root: str | os.PathLike[str]) -> None:
+    """Raise `FileNotFoundError` unless `data_root` holds the marker naming the team folder."""
+    path = Path(data_root) / MARKER_NAME
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"DATA_ROOT has no {MARKER_NAME}: {data_root}\n"
+            f"So this is not the team's {TEAM_FOLDER_NAME} folder (an old copy of it, for "
+            f"example). {_wrong_account_hint()}"
+        )
+    try:
+        body = json.loads(path.read_text(encoding="utf-8"))
+        folder_id = body.get("drive_folder_id")
+    except (ValueError, AttributeError) as err:
+        raise FileNotFoundError(f"{path} cannot be read as the marker file ({err})") from err
+    if folder_id != TEAM_FOLDER_ID:
+        raise FileNotFoundError(
+            f"{path} names another folder ({folder_id!r}, not the team's {TEAM_FOLDER_ID}). "
+            + _wrong_account_hint()
+        )
+
+
+def check_data_root(data_root: str | os.PathLike[str], require_marker: bool = True) -> None:
+    """Raise `FileNotFoundError` unless `data_root` is the team's data folder.
+
+    It must exist, hold `results_all/` and (unless `require_marker` is False) the marker file.
+    """
     if not os.path.isdir(data_root):
         raise FileNotFoundError(
             f"DATA_ROOT not found: {data_root}\n"
@@ -124,6 +183,8 @@ def check_data_root(data_root: str | os.PathLike[str]) -> None:
             "Google account than the one the data is shared with: Runtime > Disconnect and delete "
             "runtime, run this cell again and choose that account. Otherwise fix DATA_ROOT."
         )
+    if require_marker:
+        check_marker(data_root)
 
 
 def parse_extras(extras: str | Sequence[str]) -> str:
@@ -246,6 +307,7 @@ def setup(
     repo_dir: str = DEFAULT_REPO_DIR,
     mount: bool = True,
     update: bool = True,
+    require_marker: bool = True,
     runner: Callable[..., Any] = subprocess.run,
     versions: Callable[[], dict[str, str]] = installed_versions,
     echo: Callable[[str], None] = print,  # a notebook cell shows these lines to the user
@@ -254,7 +316,8 @@ def setup(
 
     Raises `FileNotFoundError` (before touching git or pip) if the data root is wrong, and
     `RuntimeError` if pip replaced a package that is probably loaded; restart the runtime then
-    and run the cell again. `update=False` skips the clone or update of the repository (the
+    and run the cell again. `require_marker=False` skips the marker check (a data folder of your
+    own). `update=False` skips the clone or update of the repository (the
     notebooks' first cell has just done it, before importing this module). `mount`, `runner`,
     `versions` and `echo` are for tests.
     """
@@ -262,7 +325,7 @@ def setup(
     if mount:
         mount_drive()
     os.environ[DATA_ROOT_ENV] = data_root  # coralid reads the data location from here
-    check_data_root(data_root)
+    check_data_root(data_root, require_marker)
 
     before = versions()
     cloned = os.path.isdir(os.path.join(repo_dir, ".git"))
