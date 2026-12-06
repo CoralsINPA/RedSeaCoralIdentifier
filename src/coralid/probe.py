@@ -22,9 +22,11 @@ functions that need it.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import os
 import warnings
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -58,11 +60,28 @@ class ProbeData:
     uids: list[str]
     X: np.ndarray
     y: np.ndarray  # genus names (object)
-    groups: np.ndarray  # image names, the unit of cross-validation
+    groups: np.ndarray  # the unit of cross-validation: image names, or groups of photos
     dropped: dict[str, int] = field(default_factory=dict)  # labels left out, by reason
 
     def __len__(self) -> int:
         return len(self.uids)
+
+    @property
+    def images(self) -> np.ndarray:
+        """The photo of each crop (from its uid, whatever `groups` holds)."""
+        return np.array([uid.rpartition("#")[0] for uid in self.uids], dtype=object)
+
+
+def regroup(data: ProbeData, groups: Mapping[str, str] | pd.Series) -> ProbeData:
+    """The same labeled crops with cross-validation groups looked up by photo.
+
+    `groups` maps an image name to its group, such as `near_duplicates.photo_groups`: photos
+    that share a colony then always land in the same fold. A photo missing from `groups` stays
+    its own group.
+    """
+    lookup = dict(groups.items()) if isinstance(groups, pd.Series) else dict(groups)
+    new = np.array([lookup.get(image, image) for image in data.images], dtype=object)
+    return dataclasses.replace(data, groups=new)
 
 
 # --------------------------------------------------------------------------- labels and join
@@ -163,6 +182,7 @@ class ProbeReport:
     params: dict[str, Any]
     dropped: dict[str, int]
     warnings: list[str]
+    leaks: dict[str, Any] | None = None  # near-duplicate twins split between folds
 
     @property
     def accuracy(self) -> dict[str, Any]:
@@ -182,6 +202,7 @@ class ProbeReport:
             "folds": self.folds,
             "params": self.params,
             "labels_dropped": self.dropped,
+            "near_duplicate_leaks": self.leaks,
             "warnings": self.warnings,
             "per_genus": self.evaluation.per_genus.reset_index().to_dict("records"),
             "top_confusions": self.evaluation.top_confusions.to_dict("records"),
@@ -198,6 +219,7 @@ def cross_validate_probe(
     data: ProbeData,
     n_splits: int = 5,
     zero_shot: pd.DataFrame | None = None,
+    near_duplicates: pd.DataFrame | None = None,
     **params: Any,
 ) -> ProbeReport:
     """Grouped cross-validation of the probe; the report holds held-out predictions only.
@@ -206,17 +228,26 @@ def cross_validate_probe(
     `max_iter`, `seed`) and are recorded in the report. `zero_shot` (a predictions table with
     `image_name, coral_id, predicted_genus`) is scored on the same crops, so the probe has
     something to beat.
+
+    `near_duplicates` (pairs from `coralid.near_duplicates`) adds `leaks` to the report: how
+    many twin pairs were split between folds, how many held-out crops had their twin in the
+    training data, and the accuracy without those crops. Grouping by photo groups (`regroup`)
+    instead of photos brings the split pairs to zero.
     """
     from sklearn.exceptions import ConvergenceWarning
     from sklearn.model_selection import GroupKFold
 
-    n_images = len(set(data.groups))
+    n_images = len(set(data.images))
+    n_groups = len(set(data.groups))
     notes: list[str] = []
-    if n_images < 2:
-        raise ProbeError("cross-validation needs labeled crops from at least 2 photos")
-    if n_splits > n_images:
-        notes.append(f"only {n_images} photos have labels, so n_splits was lowered to {n_images}")
-        n_splits = n_images
+    if n_groups < 2:
+        raise ProbeError("cross-validation needs labeled crops from at least 2 photos (groups)")
+    if n_splits > n_groups:
+        notes.append(
+            f"only {n_groups} photos (or photo groups) have labels, so n_splits was lowered to "
+            f"{n_groups}"
+        )
+        n_splits = n_groups
     counts = pd.Series(data.y).value_counts()
     few = [f"{g} ({n})" for g, n in counts.items() if n < MIN_LABELS_PER_CLASS]
     if few:
@@ -246,7 +277,7 @@ def cross_validate_probe(
                     "fold": fold,
                     "n_train": len(train),
                     "n_test": len(test),
-                    "n_test_images": len(set(data.groups[test])),
+                    "n_test_images": len(set(data.images[test])),
                     "accuracy": accuracy,
                 }
             )
@@ -256,7 +287,7 @@ def cross_validate_probe(
     keys = pd.DataFrame(
         {
             "uid": data.uids,
-            "image_name": data.groups,
+            "image_name": data.images,
             "coral_id": [int(u.rpartition("#")[2]) for u in data.uids],
         }
     )
@@ -279,7 +310,30 @@ def cross_validate_probe(
         params={"n_splits": n_splits, **settings},
         dropped=data.dropped,
         warnings=notes,
+        leaks=_leaks(held_out, near_duplicates),
     )
+
+
+def _leaks(held_out: pd.DataFrame, pairs: pd.DataFrame | None) -> dict[str, Any] | None:
+    if pairs is None:
+        return None
+    from coralid.near_duplicates import leaks
+
+    split = leaks(dict(zip(held_out["uid"], held_out["fold"], strict=True)), pairs)
+    tainted = set(split["uid_a"]) | set(split["uid_b"])
+    clean = held_out[~held_out["uid"].isin(tainted)]
+    correct = int((clean["predicted"] == clean["true"]).sum())
+    interval = wilson_interval(correct, len(clean))
+    return {
+        "pairs_across_folds": len(split),
+        "held_out_crops_with_twin_in_training": len(tainted),
+        "accuracy_without_them": {
+            "correct": correct,
+            "total": len(clean),
+            "accuracy": correct / len(clean) if len(clean) else None,
+            "ci95": list(interval) if interval else None,
+        },
+    }
 
 
 def _zero_shot_accuracy(held_out: pd.DataFrame, zero_shot: pd.DataFrame | None) -> dict | None:

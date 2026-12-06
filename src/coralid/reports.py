@@ -275,6 +275,15 @@ def probe_report_lines(report: ProbeReport, dropped: dict[str, int] | None = Non
         shot = report.zero_shot
         done = f"{shot['correct']}/{shot['total']} = {shot['accuracy']:.3f}"
         lines.append(f"  zero-shot on the same crops: {done}")
+    if getattr(report, "leaks", None) is not None:
+        leak = report.leaks
+        clean = leak["accuracy_without_them"]
+        share = f"{clean['accuracy']:.3f}" if clean["accuracy"] is not None else "n/a"
+        lines.append(
+            f"  near-duplicates: {leak['pairs_across_folds']} twin pair(s) split between folds, "
+            f"{leak['held_out_crops_with_twin_in_training']} held-out crop(s) had a twin in "
+            f"training; without them {clean['correct']}/{clean['total']} = {share}"
+        )
     lines += [f"  note: {note}" for note in report.warnings]
     lines.append(f"  labels left out: {dropped if dropped is not None else report.dropped}")
     return lines

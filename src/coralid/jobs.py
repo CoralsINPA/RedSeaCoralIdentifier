@@ -37,6 +37,7 @@ from coralid.probe import (
     cross_validate_probe,
     join_labels,
     load_labels,
+    regroup,
 )
 from coralid.reports import (
     BaselineReport,
@@ -214,12 +215,16 @@ def train_probe(
     name: str | None = None,
     compare_zero_shot: bool = True,
     date: str | None = None,
+    near_duplicates: pd.DataFrame | None = None,
 ) -> tuple[ProbeReport, ProbeData, Path]:
     """Cross-validate the probe the config describes and save its held-out report.
 
     Features: `<run>/features/<probe.features>.npz`. Labels: the argument, else `probe.labels`;
     there is no default, because the probe never makes labels. The baseline's predictions, if
-    saved, are scored on the same crops. Returns the report, the labeled data and the new folder.
+    saved, are scored on the same crops. With `near_duplicates` (pairs from
+    `coralid.near_duplicates`) the folds hold whole groups of photos that share a colony, and the
+    report counts any twin pair still split between folds. Returns the report, the labeled data
+    and the new folder.
     """
     p = cfg.probe
     labels = labels if labels is not None else cfg.probe_labels_path
@@ -237,9 +242,13 @@ def train_probe(
     logger.info(
         "%d labeled crops on %d photos; labels left out: %s",
         len(data),
-        len(set(data.groups)),
+        len(set(data.images)),
         data.dropped,
     )
+    if near_duplicates is not None:
+        from coralid.near_duplicates import photo_groups
+
+        data = regroup(data, photo_groups(sorted(set(data.images)), near_duplicates))
     zero_shot = None
     if compare_zero_shot and baseline_paths(cfg).predictions.exists():
         zero_shot = pd.read_parquet(baseline_paths(cfg).predictions)
@@ -252,6 +261,7 @@ def train_probe(
         standardize=p.standardize,
         max_iter=p.max_iter,
         seed=p.seed,
+        near_duplicates=near_duplicates,
     )
     folder = write_probe_report(report, cfg.reports_dir, name or p.features, date)
     return report, data, folder

@@ -212,3 +212,21 @@ def test_train_probe_can_use_any_features_file_of_the_run(baseline_run):
     cfg.probe.n_splits = 3
     report, _, _ = train_probe(cfg, labels_for(cfg, ["Acropora", "Porites"]), date="2026-10-12")
     assert report.params["standardize"] is True and report.n_labeled == 6
+
+
+def test_train_probe_groups_photos_that_share_a_colony(baseline_run):
+    cfg = baseline_run
+    labels = labels_for(cfg, ["Acropora", "Porites"])
+    images = sorted(set(labels["image_name"]))
+    first = labels[labels["image_name"] == images[0]].iloc[0]
+    a = f"{first['image_name']}#{int(first['coral_id'])}"
+    b = labels[labels["image_name"] == images[1]].iloc[0]
+    b = f"{b['image_name']}#{int(b['coral_id'])}"
+    pairs = pd.DataFrame(
+        {"uid_a": [a], "uid_b": [b], "image_a": [images[0]], "image_b": [images[1]], "score": [1]}
+    )
+    cfg.probe.n_splits = 3
+    report, data, folder = train_probe(cfg, labels, date="2026-10-12", near_duplicates=pairs)
+    assert len(set(data.groups)) == 2 and report.n_images == 3  # two photos became one group
+    assert report.leaks["pairs_across_folds"] == 0
+    assert json.loads((folder / "summary.json").read_text())["near_duplicate_leaks"] is not None
