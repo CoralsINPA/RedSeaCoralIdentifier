@@ -156,9 +156,9 @@ notebooks/
   legacy/                       the original notebooks, kept for history
 src/coralid/                    the Python package (one module per job; see CLAUDE.md "Layout")
   explore/                      the exploration code (DINO embeddings, clustering)
+  data/genera.yaml              the 20 genera and the text prompts
 configs/
   iou60_sta55_pts32.yaml        all run settings (segmentation, filters, model, paths)
-  genera.yaml                   the 20 genera and the text prompts
 tests/                          automatic checks on synthetic data (no Drive needed)
 docs/                           plans, results, ideas (list in section 10)
 third_party/CoralSCOP           the segmentation model's code

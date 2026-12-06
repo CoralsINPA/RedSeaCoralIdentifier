@@ -48,7 +48,8 @@ ONBOARDING.md         start here
 src/coralid/          the package: segmentation, filters and manifest, zero-shot baseline, evaluation,
                       review sheets, linear probe, plots, Colab setup, command line (python -m coralid)
   explore/            the exploration direction (DINO embeddings, clustering); the pipeline never imports it
-configs/              iou60_sta55_pts32.yaml (all run settings), genera.yaml (the 20 genera and prompts)
+  data/genera.yaml    the 20 genera and the text prompts (shipped inside the package)
+configs/              iou60_sta55_pts32.yaml (all run settings)
 notebooks/            the notebooks above; legacy/ = the original notebooks
 tests/                automatic checks on synthetic data (no Drive or GPU needed)
 third_party/CoralSCOP the segmentation model (git submodule)

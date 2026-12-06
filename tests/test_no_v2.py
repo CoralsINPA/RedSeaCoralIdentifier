@@ -55,7 +55,7 @@ def _hits(text: str) -> list[str]:
 
 def test_the_scan_sees_the_code_and_notebooks_and_skips_legacy():
     names = {p.relative_to(ROOT).as_posix() for p in _files()}
-    assert "src/coralid/cli.py" in names and "configs/genera.yaml" in names
+    assert "src/coralid/cli.py" in names and "src/coralid/data/genera.yaml" in names
     assert "notebooks/03_expert_review.ipynb" in names
     assert "notebooks/explore/embeddings.ipynb" in names
     assert not any(n.startswith("notebooks/legacy/") for n in names)

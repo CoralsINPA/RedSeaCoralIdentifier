@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -190,6 +191,15 @@ def test_load_genera_from_an_explicit_path_and_missing_file(tmp_path):
         load_genera(tmp_path / "nope.yaml")
 
 
-def test_default_path_points_into_the_repository():
-    assert default_genera_path().name == "genera.yaml"
-    assert default_genera_path().parent.name == "configs"
+def test_the_label_sets_ship_inside_the_package():
+    """configs/ is not installed by `pip install` (only `-e`): genera.yaml is package data."""
+    import tomllib
+
+    import coralid
+
+    path = default_genera_path()
+    assert path.name == "genera.yaml" and path.is_file()
+    assert Path(coralid.__file__).resolve().parent in path.resolve().parents
+    root = Path(__file__).resolve().parents[1]
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text())
+    assert "data/genera.yaml" in pyproject["tool"]["setuptools"]["package-data"]["coralid"]

@@ -61,7 +61,7 @@ Last updated 2026-10-13 (V2 excluded, exploration detached).
 - **State (2026-10-13):** Stages A1, A2, B, C1 and C2 of the refactor are written, and on 2026-10-13 V2 was removed and exploration detached. The `coralid` package (`src/coralid/`) has the **pipeline** modules:
   - the data path: `config`, `masks`, `images`, `crops`, `filters` (with a `sharpness_crop` option: `masked` or `bbox`), `manifest`, `orientation` (landscape / portrait, and a way to split any metric by it), `funnel`;
   - segmentation: `segmentation` creates only the missing mask JSONs and never rewrites one; errors go to a failure log, never to an empty JSON; CoralSCOP is loaded from the submodule and checked (`parity_segmentation`, `mask_compare`);
-  - the zero-shot path: `genera` (with `configs/genera.yaml`), `encoders` (CLIP-family models only), `zero_shot`, `batch` (resumable runner), `baseline` (the 20-genus job);
+  - the zero-shot path: `genera` (with `src/coralid/data/genera.yaml`), `encoders` (CLIP-family models only), `zero_shot`, `batch` (resumable runner), `baseline` (the 20-genus job);
   - scoring and reports: `evaluation`, `predictions`, `reports` (also the probe report), `portrait_impact`, and the parity checks (`parity`, `parity_manifest`, `parity_expert`, `parity_report`);
   - review: `labeling`, `genus_audit` (the blind review sheet), `review_source` (the baseline source check), `review_scoring`, `review_export`;
   - supervised learning: `probe`, `probe_labels`; plots: `viz`, `viz_plots`; `colab`, `jobs` and `cli` (`python -m coralid {segment, build-manifest, zero-shot, evaluate, export-review, train-probe, explore-embed}`).

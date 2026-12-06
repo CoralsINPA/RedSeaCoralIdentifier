@@ -191,7 +191,7 @@ Collected on 2026-10-11, during the code organization, for the algorithm-plannin
   - **Ask Assaf:** merge them? Which name for Red Sea specimens?
 - **Group the massive / merulinid complex.** Dipsastraea, Favites, Goniastrea, Favia, Leptastrea, Cyphastrea and Acanthastrea/Lobophyllia cause 13 of 23 errors.
   - Option: hierarchical output. A group label when the genus is uncertain, the genus when confident. Ecologists may accept the group level.
-- **Taxonomy prompt version (a prompt set to write and compare; it does not exist yet).** `taxonomy_v1` files the genera under older families (e.g. Faviidae). A version that follows the current classification (Merulinidae, incertae sedis) would be a new, versioned prompt set in `configs/genera.yaml`. The best choice depends on BioCLIP's training text and must be measured (idea 8).
+- **Taxonomy prompt version (a prompt set to write and compare; it does not exist yet).** `taxonomy_v1` files the genera under older families (e.g. Faviidae). A version that follows the current classification (Merulinidae, incertae sedis) would be a new, versioned prompt set in `src/coralid/data/genera.yaml`. The best choice depends on BioCLIP's training text and must be measured (idea 8).
 
 ## 7. Resolution and crop design
 

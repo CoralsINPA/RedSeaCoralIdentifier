@@ -1,4 +1,4 @@
-"""Label sets and prompt sets (`configs/genera.yaml`) and the prompt formats built from them.
+"""Label sets and prompt sets (`coralid/data/genera.yaml`) and the prompt formats built from them.
 
 A *label set* is an ordered list of genera (`hard20`). Its order is the column order of every
 prediction table and decides argmax ties. A *prompt set* is one text prompt per genus, copied
@@ -101,8 +101,11 @@ class GeneraConfig:
 
 
 def default_genera_path() -> Path:
-    """The `configs/genera.yaml` of the clone this package was installed from (`pip install -e`)."""
-    return Path(__file__).resolve().parents[2] / "configs" / "genera.yaml"
+    """The package's own `genera.yaml` (`src/coralid/data/genera.yaml`, shipped as package data).
+
+    It used to live in `configs/`, which a plain `pip install` (not `-e`) does not install.
+    """
+    return Path(__file__).resolve().parent / "data" / "genera.yaml"
 
 
 def _parse(data: dict[str, Any]) -> GeneraConfig:
@@ -131,8 +134,8 @@ def load_genera(path: str | os.PathLike[str] | None = None) -> GeneraConfig:
     target = Path(path) if path is not None else default_genera_path()
     if not target.is_file():
         raise FileNotFoundError(
-            f"{target} not found. configs/ is not part of the installed package: install from "
-            "a clone (pip install -e) or pass the path to genera.yaml."
+            f"{target} not found. Check the name, or pass the path to a genera.yaml "
+            "(the default one ships inside the package)."
         )
     return _load(str(target.resolve()))
 
