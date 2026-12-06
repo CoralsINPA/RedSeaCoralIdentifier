@@ -267,3 +267,17 @@ def test_settings_that_do_not_change_results_still_load(cfg):
     cfg.zero_shot.batch_size = 7  # speed only
     assert run_baseline(cfg, encoder=FakeEncoder()).status == "already_done"
     assert load_baseline(cfg).uids == first.uids
+
+
+def test_parts_made_with_other_prompt_text_are_refused(cfg, monkeypatch):
+    with pytest.raises(BaselineIncomplete):
+        run_baseline(cfg, encoder=FakeEncoder(fail_when=lambda items: True))
+    real = baseline_module.build_prompts
+
+    def edited(*args, **kwargs):  # genera.yaml edited: same prompt-set name, other text
+        lists = real(*args, **kwargs)
+        return [[p + " (edited)" for p in prompts] for prompts in lists]
+
+    monkeypatch.setattr(baseline_module, "build_prompts", edited)
+    with pytest.raises(BaselineError, match="other inputs"):
+        run_baseline(cfg, encoder=FakeEncoder())

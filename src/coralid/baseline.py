@@ -31,8 +31,8 @@ import pandas as pd
 from coralid._atomic import atomic_path, atomic_write_text
 from coralid.batch import ResumableRun
 from coralid.config import Config, meta_path, write_meta
-from coralid.encoders import Encoder, load_encoder
-from coralid.genera import load_genera
+from coralid.encoders import MODEL_IDS, Encoder, load_encoder
+from coralid.genera import build_prompts, load_genera
 from coralid.manifest import read_manifest
 from coralid.zero_shot import build_text_features, load_embeddings, run_zero_shot, save_embeddings
 
@@ -180,9 +180,16 @@ _ABSENT = object()  # a setting the meta file does not record (written by an old
 
 
 def _fingerprint(kept: pd.DataFrame, cfg: Config, genera: list[str]) -> str:
-    """A short hash of everything that decides the results, to refuse mixed-up parts."""
+    """A short hash of everything that decides the results, to refuse mixed-up parts.
+
+    The prompts go in as text, not only by name: an edit of `genera.yaml` that keeps the
+    prompt-set name must not let a resume mix parts made from two versions of the prompts.
+    """
     zs = cfg.zero_shot
+    family, model_id = MODEL_IDS.get(zs.model, ("open_clip", zs.model))
     payload = {
+        "model_id": model_id,
+        "prompts": build_prompts(zs.label_set, zs.prompt_format, zs.prompt_set, family),
         "uids": sorted(
             f"{n}#{c}" for n, c in zip(kept["image_name"], kept["coral_id"], strict=True)
         ),
