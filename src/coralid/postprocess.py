@@ -52,9 +52,7 @@ def add_group_answer(
     return out
 
 
-def grouped_accuracy(
-    joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]
-) -> dict[str, int]:
+def grouped_accuracy(joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]) -> dict[str, int]:
     """Counts over expert rows (`status == "in_set"`): exact genus, right group, wrong."""
     rows = joined[joined["status"] == "in_set"]
     member_of = {g: name for name, members in groups.items() for g in members}

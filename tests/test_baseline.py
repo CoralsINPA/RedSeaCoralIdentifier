@@ -281,3 +281,25 @@ def test_parts_made_with_other_prompt_text_are_refused(cfg, monkeypatch):
     monkeypatch.setattr(baseline_module, "build_prompts", edited)
     with pytest.raises(BaselineError, match="other inputs"):
         run_baseline(cfg, encoder=FakeEncoder())
+
+
+def test_rescore_scores_saved_features_with_other_prompts_and_never_overwrites(cfg):
+    from dataclasses import replace
+
+    from coralid.baseline import rescore
+
+    first = run_baseline(cfg, encoder=FakeEncoder())
+    other = replace(cfg, zero_shot=replace(cfg.zero_shot, prompt_format="descriptive"))
+    rows = rescore(other, encoder=FakeEncoder())
+    assert _uids(rows) == _uids(first.predictions)
+    assert baseline_paths(other).predictions.exists()
+    with pytest.raises(FileExistsError):
+        rescore(other, encoder=FakeEncoder())
+
+
+def test_square_pad_gets_its_own_files(cfg):
+    from dataclasses import replace
+
+    square = replace(cfg, crops=replace(cfg.crops, square_pad=True))
+    assert baseline_paths(square).features.name.endswith("_square.npz")
+    assert baseline_paths(square).predictions != baseline_paths(cfg).predictions

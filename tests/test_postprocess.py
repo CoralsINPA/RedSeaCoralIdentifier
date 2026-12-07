@@ -1,0 +1,41 @@
+import numpy as np
+import pandas as pd
+
+from coralid.postprocess import add_group_answer, grouped_accuracy, merge_genera
+from coralid.zero_shot import predictions_table
+
+GENERA = ["Favia", "Dipsastraea", "Favites", "Acropora"]
+
+
+def _table(probs):
+    rows = [
+        {"image_name": f"I{i}", "coral_id": i, "bbox": [0, 0, 1, 1], "area": 1}
+        for i in range(len(probs))
+    ]
+    return predictions_table(rows, np.array(probs, dtype=np.float32), GENERA)
+
+
+def test_merge_adds_favia_to_dipsastraea_and_recomputes_the_answer():
+    out = merge_genera(_table([[0.4, 0.3, 0.2, 0.1]]), {"Favia": "Dipsastraea"})
+    assert "Favia" not in out.columns
+    assert out.loc[0, "predicted_genus"] == "Dipsastraea"
+    assert np.isclose(out.loc[0, "confidence"], 0.7)
+
+
+def test_group_is_answered_only_when_the_lead_inside_the_group_is_small():
+    table = _table([[0.0, 0.45, 0.40, 0.15], [0.0, 0.70, 0.10, 0.20], [0.0, 0.1, 0.1, 0.8]])
+    out = add_group_answer(table, {"massive": ["Dipsastraea", "Favites"]}, 0.10)
+    assert list(out["group_or_genus"]) == ["massive", "Dipsastraea", "Acropora"]
+    joined = out.assign(status="in_set", expert_genus=["Favites", "Favites", "Acropora"])
+    counts = grouped_accuracy(joined, {"massive": ["Dipsastraea", "Favites"]})
+    assert counts == {"n": 3, "exact_genus": 1, "right_group": 1, "wrong": 1}
+
+
+def test_survey_counts_merge_the_same_way(tmp_path):
+    from coralid.predictions import distribution_vs_ground_truth
+
+    gt = tmp_path / "gt.csv"
+    pd.DataFrame({"genus": ["Favia", "Dipsastraea"], "count": [3, 2]}).to_csv(gt, index=False)
+    preds = pd.DataFrame({"predicted_genus": ["Dipsastraea"]})
+    table = distribution_vs_ground_truth(preds, gt, GENERA, merges={"Favia": "Dipsastraea"})
+    assert table.loc["Dipsastraea", "survey_n"] == 5 and table.loc["Favia", "survey_n"] == 0

@@ -30,11 +30,19 @@ import pandas as pd
 
 from coralid._atomic import atomic_path, atomic_write_text
 from coralid.batch import ResumableRun
-from coralid.config import Config, meta_path, write_meta
+from coralid.config import Config, CropConfig, meta_path, write_meta
 from coralid.encoders import MODEL_IDS, Encoder, load_encoder
 from coralid.genera import build_prompts, load_genera
 from coralid.manifest import read_manifest
-from coralid.zero_shot import build_text_features, load_embeddings, run_zero_shot, save_embeddings
+from coralid.zero_shot import (
+    _meta_rows,
+    build_text_features,
+    load_embeddings,
+    predictions_table,
+    run_zero_shot,
+    save_embeddings,
+    score,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,11 +98,12 @@ def prompts_tag(cfg: Config) -> str:
 def baseline_paths(cfg: Config, subset: str = "all") -> BaselinePaths:
     """File locations of a configuration: `finetuned-bioclip__taxonomy_v1__hard20__all.parquet`."""
     zs = cfg.zero_shot
-    name = f"{zs.model}__{prompts_tag(cfg)}__{zs.label_set}__{subset}"
+    square = "_square" if cfg.crops.square_pad else ""
+    name = f"{zs.model}__{prompts_tag(cfg)}__{zs.label_set}__{subset}{square}"
     return BaselinePaths(
         name=name,
         predictions=cfg.predictions_dir / f"{name}.parquet",
-        features=cfg.features_dir / f"{zs.model}__{cfg.crops.mode}.npz",
+        features=cfg.features_dir / f"{zs.model}__{cfg.crops.mode}{square}.npz",
         parts_dir=cfg.predictions_dir / "parts",
     )
 
@@ -102,7 +111,7 @@ def baseline_paths(cfg: Config, subset: str = "all") -> BaselinePaths:
 # Settings that decide the results, by config section. Others (batch_size) only change speed.
 RESULT_SETTINGS = {
     "zero_shot": ("model", "label_set", "prompt_format", "prompt_set", "logit_scale"),
-    "crops": ("mode", "background", "padding_pct", "min_visible"),
+    "crops": ("mode", "background", "padding_pct", "min_visible", "square_pad"),
     "filters": (
         "min_area",
         "containment_thresh",
@@ -246,6 +255,11 @@ def run_baseline(
         return load_baseline(cfg, subset)
     if any(exists):
         done = paths.predictions if exists[0] else paths.features
+        if exists[1]:
+            raise BaselineError(
+                f"{paths.features} exists but not {paths.predictions.name}: to score the saved "
+                "features with these prompts, use rescore(cfg) (no GPU needed)."
+            )
         raise BaselineError(f"Only {done} exists, not its partner; move it aside and run again.")
 
     manifest_path = cfg.manifest_path
@@ -347,3 +361,43 @@ def _write_metas(
         predictions_file=paths.predictions.name,
         **common,
     )
+
+
+def rescore(cfg: Config, *, encoder: Encoder | None = None, subset: str = "all") -> pd.DataFrame:
+    """Score the saved image features with this config's prompts and write the predictions.
+
+    Text only: the image features come from `features/<model>__<crop>.npz`, so another prompt
+    set or format needs no GPU. Refuses if the predictions file exists, or if the features were
+    made with other crop settings than this config's.
+    """
+    paths = baseline_paths(cfg, subset)
+    if paths.predictions.exists():
+        raise FileExistsError(f"{paths.predictions} exists; refusing to overwrite it")
+    saved = json.loads(meta_path(paths.features).read_text(encoding="utf-8")).get("config", {})
+    old = {**asdict(CropConfig()), **(saved.get("crops") or {})}  # older metas lack new keys
+    if saved.get("crops") and old != cfg.to_dict()["crops"]:
+        raise BaselineError(f"{paths.features.name} was made with other crop settings")
+    uids, X = load_embeddings(paths.features)
+    manifest = read_manifest(cfg.manifest_path)
+    kept = manifest[manifest["keep"].astype(bool)]
+    meta = _meta_rows(kept)
+    meta.index = meta["image_name"].astype(str) + "#" + meta["coral_id"].astype(int).astype(str)
+    if set(meta.index) != set(uids):
+        raise BaselineError(f"{paths.features.name} does not hold the manifest's kept crops")
+    zs = cfg.zero_shot
+    encoder = encoder or load_encoder(zs.model)
+    text = build_text_features(encoder, zs.label_set, zs.prompt_format, zs.prompt_set)
+    genera = load_genera().genera(zs.label_set)
+    rows = predictions_table(meta.loc[uids], score(X, text, zs.logit_scale), genera)
+    with atomic_path(paths.predictions) as tmp:
+        rows.to_parquet(tmp, index=False)
+    write_meta(
+        paths.predictions,
+        config=cfg,
+        n_rows=len(rows),
+        kind="predictions",
+        columns=list(rows.columns),
+        features_file=paths.features.name,
+        rescored=True,
+    )
+    return rows
