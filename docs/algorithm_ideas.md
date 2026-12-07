@@ -60,6 +60,35 @@ Collected on 2026-10-11, during the code organization, for the algorithm-plannin
 - 5 (calibration: re-measure Pavona after the gate before correcting any prior);
 - 6 (taxonomy: ask Assaf about the brain-coral and branching clusters in step 0).
 
+## Proposed (2026-12-06): a label-free plan
+
+*Proposed, not decided. Working assumption: no new expert labels will come. The existing expert set (`assaf_expert_test_set.csv`) stays usable, but only as a fixed test: nothing is trained or tuned on it. Sources and what was verified: `docs/agent_memory/sessions/2026-12-06_literature_sweep_label_free.md`.*
+
+**Why:** steps 0 and 2 of the plan above need new expert labels, and step 4 shrinks to the existing set (51 scorable landscape rows, 1-7 crops per genus: too few to train on, and training on them would use up the only test). Step 3 (agreement flag) has no known error rate even with labels, because the probe, the zero-shot model and the clusters share the same embeddings.
+
+| Step | What | Needs | Cost |
+|---|---|---|---|
+| 1 | **Label space.** Merge Favia into Dipsastraea (prompts and survey counts). Add named non-coral prompts, 3-5 phrasings each, summed into `p_other`: Xenia, Heteroxenia, Ovabunda, Sinularia, Sarcophyton, Lobophytum, Rhytisma, Litophyton, Cladiella (Red Sea soft corals), giant clam (Tridacna), sand, rubble / bare rock, turf algae, crustose coralline algae, sponge. Named, in-domain distractors are preferred over generic negative vocabularies, which reject true classes near the boundary. | Code only | Seconds: re-score the saved embeddings |
+| 2 | **Gate.** The team (no expert) marks only plainly non-coral clusters: 8 (substrate), 14 (giant clams), and whichever of the six unviewed Pavona-led clusters (0, 9, 10, 11, 12, 15) are substrate. Logistic regression on the core members (closest half to the centroid), combined with `p_other`. | A few hours of team viewing | Seconds, CPU |
+| 3 | **ZLaP label propagation** (Stojnić et al., CVPR 2024) on the gate-passed crops: kNN graph of the saved 512-d BioCLIP-FT embeddings plus one text node per class; defaults k=5, γ=5, α=0.3. Preferred over TransCLIP, which assumes balanced classes (StatA, CVPR 2025, reports such methods losing zero-shot robustness on skewed data). | Code only; the official code needs cupy / faiss, so a T4 or a scipy rewrite | Minutes (estimate) |
+| 4 | **External check on ReefNet Al-Wajh** (Red Sea, CC BY-NC-SA 4.0, 1.3K images, 4,624 expert points). Run our pipeline on its images and match masks to points: labeled colony crops for the 11 genera it shares with `hard20`. Compare variants 1-3, fit one temperature, and set an ATC threshold to estimate accuracy on our crops. It has none of Dipsastraea, Favia, Platygyra, Pavona, Leptastrea, Cyphastrea, Hydnophora, Acanthastrea, Millepora. | T4 | One segmentation run on 1.3K images |
+| 5 | **Grouped output** (replaces the agreement flag): a visual group label (e.g. "massive, polygonal corallites") when the top genus is in the massive complex and its margin over the other members is small. Group by appearance, not family: Leptastrea and Acanthastrea are not merulinids (check in WoRMS). | Code only; group names agreed once with the ecologists | Seconds |
+
+**Checks** (report all for every change; never tune to the check that judges it):
+- **the expert set as a fixed test:** for each change, the scorable rows it fixes and breaks (51 landscape rows), where the 5 soft corals and the 16 unidentifiable crops go, and a paired McNemar test. Overall, only about a 17-point change is statistically clear. Leave out the 10 portrait rows (labeled on mis-cut crops). It is the only local test of the massive complex: count how many of its 13 complex errors become correct group calls in step 5;
+- genus mix against the survey and the Eilat monitoring dominants (Acropora, Montipora, Stylophora, Goniastrea, Echinopora): Pavona should fall toward 0.44%, Dipsastraea rise from 0.14×;
+- clusters 8 and 14 sent to "other" (should approach 100%); branching and brain-coral clusters sent to "other" (should stay near 0%);
+- team spot checks: 50 random "other" crops and 50 accepted crops, coral or not;
+- Al-Wajh macro recall over the 11 shared genera (step 4), and an ATC accuracy estimate learned on Al-Wajh, compared with the measured expert-set accuracy.
+
+Settings that need tuning (temperature, the group margin) are fixed in advance or set on Al-Wajh, never on the expert set. ZLaP keeps the paper's defaults.
+
+**Not claimable with the labels we have:** a per-genus accuracy, an overall gain smaller than about 17 points as significant, per-site proportions with confidence intervals.
+
+**Drop:** per-genus logit bias toward the survey prior (idea 5; it would also remove our only check on the genus mix) and per-genus thresholds. For per-site proportions, use plain classify-and-count; adjusted counts and EM made coral-survey estimates worse when appearance shifted between sites (Beijbom et al., "Quantification in-the-wild").
+
+**If labels appear later, in this order:** settle idea 1.5 (per colony or per site) first; time one labeling session (CoralNet experts took about 1 minute per image for 10 points, so a few hours may mean 1,000+ labels); sample photos, not crops, with recorded inclusion probabilities; a zero-shot-initialised probe (CLAP-style) with cross-fitting; PPI++ (`ppi_py`) with standard errors by photo for site proportions; the native-resolution tiling test once about 40 massive-complex crops are labeled. On ReefNet's Red Sea test, BioCLIP 2 with 5 labels per class scored below zero-shot, so expect no gain below about 10 per genus.
+
 ## Suggested priority
 
 *The list below predates the proposed plan above (2026-10-14), which now sets the order.*
