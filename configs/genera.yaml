@@ -36,6 +36,18 @@ label_sets:
       - Lobophyllia
       - Pavona
 
+# Applied after scoring (coralid.postprocess). Decided 2026-12-07: Indo-Pacific Favia is now
+# Dipsastraea, so Favia's probability is added to Dipsastraea's and Favia is never answered.
+merges:
+  Favia: Dipsastraea
+
+# Look-alikes answered as a group when the model can't separate them: the group is given when
+# the top genus is in it and leads the next member by less than group_cutoff (fixed 2026-12-07).
+groups:
+  massive: [Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea]
+  lobophylliid: [Acanthastrea, Lobophyllia]
+group_cutoff: 0.10
+
 # Soft corals are not a label set. These are the soft corals that appear in this project's own
 # data: the expert test set (Cladiella 3 crops, Litophyton 1, Sinularia 1). They are listed so that
 # an expert label or a reviewer's `actual_genus` is recognised as "a known genus outside the label

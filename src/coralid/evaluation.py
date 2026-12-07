@@ -224,7 +224,9 @@ def evaluate(
     `expert_genus` (a hand-built table). Statuses are derived from the label set.
     """
     genera = resolve_genera(label_set)
-    pred = normalize_keys(predictions)[["image_name", "coral_id", "predicted_genus"]]
+    keep = ["image_name", "coral_id", "predicted_genus"]
+    keep += [c for c in ("group_or_genus",) if c in predictions.columns]  # coralid.postprocess
+    pred = normalize_keys(predictions)[keep]
     if pred.duplicated(["image_name", "coral_id"]).any():
         raise ValueError("predictions have duplicate (image_name, coral_id) keys")
     exp = normalize_keys(expert)
