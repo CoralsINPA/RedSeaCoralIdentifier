@@ -60,6 +60,14 @@ Collected on 2026-10-11, during the code organization, for the algorithm-plannin
 - 5 (calibration: re-measure Pavona after the gate before correcting any prior);
 - 6 (taxonomy: ask Assaf about the brain-coral and branching clusters in step 0).
 
+## Decided and done (2026-12-07)
+
+- **Favia is merged into Dipsastraea** (`merges` in `configs/genera.yaml`): Favia's probability is added to Dipsastraea's after scoring, and the survey counts are merged the same way. Expert set, landscape rows: 34/51 → 36/51, nothing broken.
+- **Look-alike groups** (`groups`, cut-off 0.10 fixed in advance): `group_or_genus` is the group (`massive`: Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea; `lobophylliid`: Acanthastrea, Lobophyllia) when the top genus is in it and leads the next member by less than 0.10. 11.3% of all crops get a group answer; none of the 51 expert rows does, because that set holds confident crops only (see `agent_memory/assaf_review_confusion_matrix.md`).
+- **Square-padded crops** (`crops.square_pad`): the CLIP preprocessing centre-crops the long side, and 45% of kept crops lose over a quarter of it. The option pads to a square first; it writes its own `..._square` files. Result pending (notebook 02, cell (a2)).
+- **`rescore(cfg)`** scores saved features with another prompt set on CPU: the route for prompt changes (next: a WoRMS-family prompt set, chosen on Al-Wajh, not on the expert set).
+- Code: `coralid.postprocess` (`finalize` = merge + groups). Session: `agent_memory/sessions/2026-12-07_label_free_round1.md`.
+
 ## Proposed (2026-12-06): a label-free plan
 
 *Proposed, not decided. Working assumption: no new expert labels will come. The existing expert set (`assaf_expert_test_set.csv`) stays usable, but only as a fixed test: nothing is trained or tuned on it. Sources and what was verified: `docs/agent_memory/sessions/2026-12-06_literature_sweep_label_free.md`.*

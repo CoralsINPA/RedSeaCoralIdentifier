@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pandas as pd
 
+from coralid.genera import GeneraConfig, load_genera
 from coralid.zero_shot import META_COLUMNS, predictions_table
 
 _DERIVED = ("predicted_genus", "confidence", "runner_up", "margin", "group_or_genus")
@@ -56,13 +57,40 @@ def grouped_accuracy(joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]) 
     """Counts over expert rows (`status == "in_set"`): exact genus, right group, wrong."""
     rows = joined[joined["status"] == "in_set"]
     member_of = {g: name for name, members in groups.items() for g in members}
-    exact = rows["group_or_genus"] == rows["expert_genus"]
-    group = (rows["group_or_genus"] != rows["predicted_genus"]) & (
-        rows["expert_genus"].map(member_of) == rows["group_or_genus"]
-    )
+    answer = rows.get("group_or_genus", rows["predicted_genus"])
+    exact = answer == rows["expert_genus"]
+    group = (answer != rows["predicted_genus"]) & (rows["expert_genus"].map(member_of) == answer)
     return {
         "n": len(rows),
         "exact_genus": int(exact.sum()),
         "right_group": int(group.sum()),
         "wrong": int(len(rows) - exact.sum() - group.sum()),
     }
+
+
+def fixed_and_broken(
+    before: pd.DataFrame, after: pd.DataFrame, groups: Mapping[str, Sequence[str]]
+) -> pd.DataFrame:
+    """Expert rows (`status == "in_set"`) whose answer turned right (`fixed`) or wrong (`broken`).
+
+    Both are `EvaluationReport.joined` tables of the same expert rows. The answer is
+    `group_or_genus` if present, else `predicted_genus`; the expert's genus or its group is right.
+    """
+    member_of = {g: name for name, members in groups.items() for g in members}
+
+    def right(joined: pd.DataFrame) -> pd.Series:
+        rows = joined[joined["status"] == "in_set"].set_index(["image_name", "coral_id"])
+        answer = rows.get("group_or_genus", rows["predicted_genus"])
+        return (answer == rows["expert_genus"]) | (answer == rows["expert_genus"].map(member_of))
+
+    b, a = right(before), right(after)
+    changed = a[a != b.reindex(a.index)]
+    rows = after[after["status"] == "in_set"].set_index(["image_name", "coral_id"])
+    out = rows.loc[changed.index, ["expert_genus", "predicted_genus"]]
+    return out.assign(change=["fixed" if v else "broken" for v in changed])
+
+
+def finalize(predictions: pd.DataFrame, genera: GeneraConfig | None = None) -> pd.DataFrame:
+    """The merges and groups of `genera.yaml` applied to a predictions table."""
+    g = genera or load_genera()
+    return add_group_answer(merge_genera(predictions, g.merges), g.groups, g.group_cutoff)

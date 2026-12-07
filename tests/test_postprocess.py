@@ -39,3 +39,20 @@ def test_survey_counts_merge_the_same_way(tmp_path):
     preds = pd.DataFrame({"predicted_genus": ["Dipsastraea"]})
     table = distribution_vs_ground_truth(preds, gt, GENERA, merges={"Favia": "Dipsastraea"})
     assert table.loc["Dipsastraea", "survey_n"] == 5 and table.loc["Favia", "survey_n"] == 0
+
+
+def test_fixed_and_broken_lists_only_rows_whose_answer_changed():
+    from coralid.postprocess import fixed_and_broken
+
+    base = pd.DataFrame(
+        {
+            "image_name": ["a", "b", "c"],
+            "coral_id": [1, 2, 3],
+            "status": "in_set",
+            "expert_genus": ["Favites", "Acropora", "Acropora"],
+            "predicted_genus": ["Dipsastraea", "Acropora", "Acropora"],
+        }
+    )
+    after = base.assign(group_or_genus=["massive", "Favites", "Acropora"])
+    out = fixed_and_broken(base, after, {"massive": ["Dipsastraea", "Favites"]})
+    assert out["change"].to_dict() == {("a", 1): "fixed", ("b", 2): "broken"}
