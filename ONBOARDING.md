@@ -115,7 +115,7 @@ We use **BioCLIP**, a model trained on millions of biology images together with 
 ## 4. Getting access (checklist)
 
 1. **A Google account with access to the shared Drive.** Ask the project coordinator to share the `CoralsMasking` folder with you. Many files belong to the team account, so access is by invitation only.
-2. **Add a shortcut in your own Drive.** In Drive, open the shared `CoralsMasking` folder, choose "Add shortcut to Drive", and place it at `My Drive/colab notebooks/CoralsMasking`. The notebooks expect exactly that path. If you put it elsewhere, change `DATA_ROOT` in the first cell of each notebook.
+2. **Add a shortcut in your own Drive.** In Drive, open the shared `CoralsMasking` folder, choose "Add shortcut to Drive", and place it at `My Drive/colab notebooks/CoralsMasking`. The notebooks expect exactly that path. If you put it elsewhere, change `DATA_ROOT` in the first cell of each notebook. If your account already has a folder at that path (an older copy of your own), put the shortcut at `My Drive/CoralsMasking` instead and set `DATA_ROOT = "/content/drive/MyDrive/CoralsMasking"`. Setup checks the folder's Drive ID and stops if `DATA_ROOT` is a copy, not the shared folder. You also need edit access to the shared folder, since the jobs write into it.
 3. **A GitHub account**, only if you will change code. Reading and running notebooks doesn't need one, because the repository is public.
 4. **Nothing to install** for running notebooks. For code work on your own computer, see section 8.
 
@@ -295,6 +295,7 @@ All three must pass. The tests use synthetic data, so they run on a laptop witho
 | Problem | Fix |
 |---|---|
 | "DATA_ROOT exists but has no results_all/ folder" | Drive is mounted with the wrong Google account. Runtime → Disconnect and delete runtime, run the first cell again, and choose the account with the data. |
+| "DATA_ROOT is another copy, not the shared CoralsMasking folder" | Your account has its own folder at that path. Add a shortcut to the shared folder (the message has its link), set `DATA_ROOT` to the shortcut, and run the cell again. |
 | "DATA_ROOT not found" | The Drive shortcut is missing or in another place (section 4, step 2), or change `DATA_ROOT`. |
 | "RESTART THE RUNTIME" | Runtime → Restart session, then run the first cell again. This happens once after installing. |
 | A cell sits at 0% for many minutes | Probably no GPU. Run `import torch; print(torch.cuda.is_available())`. If False: Runtime → Change runtime type → T4 GPU. Free GPU quota can run out for a day. |
