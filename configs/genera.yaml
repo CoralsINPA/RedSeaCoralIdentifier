@@ -48,6 +48,28 @@ groups:
   lobophylliid: [Acanthastrea, Lobophyllia]
 group_cutoff: 0.10
 
+# Non-coral gate (coralid.gate, label-free round 3, 2026-12-10). Named things photographed on the
+# reef that are none of the 20 genera, each with a few phrasings (their mean embedding is used).
+# They are scored next to the genus prompts; their summed probability is p_other, and a crop is
+# answered "other" when p_other > gate_threshold. Fixed in advance, never tuned on the expert set.
+distractors:
+  Xenia: ["Animalia Cnidaria Anthozoa Alcyonacea Xeniidae Xenia", "pulsing soft coral Xenia"]
+  Heteroxenia: ["Animalia Cnidaria Anthozoa Alcyonacea Xeniidae Heteroxenia", "soft coral Heteroxenia"]
+  Sinularia: ["Animalia Cnidaria Anthozoa Alcyonacea Alcyoniidae Sinularia", "leather soft coral Sinularia"]
+  Sarcophyton: ["Animalia Cnidaria Anthozoa Alcyonacea Alcyoniidae Sarcophyton", "mushroom leather coral Sarcophyton"]
+  Lobophytum: ["Animalia Cnidaria Anthozoa Alcyonacea Alcyoniidae Lobophytum", "lobed leather coral Lobophytum"]
+  Cladiella: ["Animalia Cnidaria Anthozoa Alcyonacea Alcyoniidae Cladiella", "colt soft coral Cladiella"]
+  Litophyton: ["Animalia Cnidaria Anthozoa Alcyonacea Nephtheidae Litophyton", "tree soft coral Litophyton"]
+  Rhytisma: ["Animalia Cnidaria Anthozoa Alcyonacea Alcyoniidae Rhytisma", "encrusting soft coral Rhytisma"]
+  giant clam: ["Animalia Mollusca Bivalvia Cardiida Cardiidae Tridacna", "giant clam Tridacna with a colourful mantle"]
+  sponge: ["Animalia Porifera Demospongiae", "underwater photo of a marine sponge"]
+  sand: ["underwater photo of sand on the sea floor", "sandy bottom between reef patches"]
+  rubble: ["underwater photo of coral rubble", "broken dead coral fragments on the reef"]
+  bare rock: ["underwater photo of bare reef rock", "dead coral rock covered in turf"]
+  turf algae: ["underwater photo of turf algae on rock", "Plantae algae turf on a reef"]
+  coralline algae: ["underwater photo of crustose coralline algae", "pink encrusting coralline algae on rock"]
+gate_threshold: 0.5
+
 # Soft corals are not a label set. These are the soft corals that appear in this project's own
 # data: the expert test set (Cladiella 3 crops, Litophyton 1, Sinularia 1). They are listed so that
 # an expert label or a reviewer's `actual_genus` is recognised as "a known genus outside the label
@@ -149,3 +171,59 @@ prompt_sets:
       Echinopora: "Animalia Cnidaria Anthozoa Scleractinia Faviidae Echinopora"
       Hydnophora: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Hydnophora"
       Porites: "Animalia Cnidaria Anthozoa Scleractinia Poritidae Porites"
+
+  # New (2026-12-10, label-free round 3). Families as accepted in WoRMS: the legacy taxonomy_v1
+  # files Favites, Echinopora, Cyphastrea, Goniastrea and Leptastrea under Faviidae. Here the
+  # merulinids are under Merulinidae, Leptastrea under Leptastreidae, Favia (an Atlantic genus)
+  # under Mussidae. Candidates for rescore; chosen on ReefNet's Al-Wajh set, never on the expert set.
+  worms_v1:
+    kind: taxonomy
+    source: "WoRMS families (checked 2026-12-10), BioCLIP's space-separated format"
+    prompts:
+      Platygyra: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Platygyra"
+      Acropora: "Animalia Cnidaria Anthozoa Scleractinia Acroporidae Acropora"
+      Stylophora: "Animalia Cnidaria Anthozoa Scleractinia Pocilloporidae Stylophora"
+      Millepora: "Animalia Cnidaria Hydrozoa Anthoathecata Milleporidae Millepora"
+      Favites: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Favites"
+      Dipsastraea: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Dipsastraea"
+      Favia: "Animalia Cnidaria Anthozoa Scleractinia Mussidae Favia"
+      Echinopora: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Echinopora"
+      Hydnophora: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Hydnophora"
+      Porites: "Animalia Cnidaria Anthozoa Scleractinia Poritidae Porites"
+      Acanthastrea: "Animalia Cnidaria Anthozoa Scleractinia Lobophylliidae Acanthastrea"
+      Cyphastrea: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Cyphastrea"
+      Goniastrea: "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Goniastrea"
+      Seriatopora: "Animalia Cnidaria Anthozoa Scleractinia Pocilloporidae Seriatopora"
+      Pocillopora: "Animalia Cnidaria Anthozoa Scleractinia Pocilloporidae Pocillopora"
+      Montipora: "Animalia Cnidaria Anthozoa Scleractinia Acroporidae Montipora"
+      Leptastrea: "Animalia Cnidaria Anthozoa Scleractinia Leptastreidae Leptastrea"
+      Galaxea: "Animalia Cnidaria Anthozoa Scleractinia Euphylliidae Galaxea"
+      Lobophyllia: "Animalia Cnidaria Anthozoa Scleractinia Lobophylliidae Lobophyllia"
+      Pavona: "Animalia Cnidaria Anthozoa Scleractinia Agariciidae Pavona"
+
+  # The same families in the string format ReefNet fine-tuned on (semicolons, Hexacorallia), as
+  # read from ReefNet's code in the 2026-12-07 session.
+  reefnet_v1:
+    kind: taxonomy
+    source: "WoRMS families in ReefNet's fine-tuning label format (2026-12-10)"
+    prompts:
+      Platygyra: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Platygyra"
+      Acropora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Acroporidae;Acropora"
+      Stylophora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Pocilloporidae;Stylophora"
+      Millepora: "Animalia;Cnidaria;Hydrozoa;Anthoathecata;Milleporidae;Millepora"
+      Favites: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Favites"
+      Dipsastraea: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Dipsastraea"
+      Favia: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Mussidae;Favia"
+      Echinopora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Echinopora"
+      Hydnophora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Hydnophora"
+      Porites: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Poritidae;Porites"
+      Acanthastrea: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Lobophylliidae;Acanthastrea"
+      Cyphastrea: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Cyphastrea"
+      Goniastrea: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Merulinidae;Goniastrea"
+      Seriatopora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Pocilloporidae;Seriatopora"
+      Pocillopora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Pocilloporidae;Pocillopora"
+      Montipora: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Acroporidae;Montipora"
+      Leptastrea: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Leptastreidae;Leptastrea"
+      Galaxea: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Euphylliidae;Galaxea"
+      Lobophyllia: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Lobophylliidae;Lobophyllia"
+      Pavona: "Animalia;Cnidaria;Hexacorallia;Scleractinia;Agariciidae;Pavona"
