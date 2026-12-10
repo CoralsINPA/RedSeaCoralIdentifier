@@ -7,6 +7,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 1. **Current understanding** (below): the short version, updated every session.
 2. `sessions/`, newest first: what each session did, verified and concluded.
    - `sessions/2026-12-07_label_free_round1.md`: Favia merge, look-alike groups, square-padded crops, rescore; how the expert crops were chosen.
+   - `sessions/2026-12-10_square_pad_result.md`: square padding rejected (26/45 vs 31/45 on the expert rows it reached); running Colab from another Google account.
    - `sessions/2026-12-06_literature_sweep_label_free.md`: literature sweep on the ten plan questions, redone under the assumption of no new expert labels (the existing set is kept as a fixed test); a proposed label-free plan (label space, gate from obvious clusters, ZLaP, an external check on ReefNet's Red Sea Al-Wajh set, grouped output), what was verified and what was not read.
    - `sessions/2026-10-13_detach_exploration_remove_v2.md`: V2 and the old Millepora audit excluded; embeddings and clustering detached into `coralid.explore`; the notebooks renumbered 01-04 plus `notebooks/explore/embeddings.ipynb`; the blind review now draws only from the 20-genus baseline and records its source; the provenance table of what `coralid` took from V2; the end-to-end run to ask the user for.
    - `sessions/2026-10-12_stage_C2.md`: Stage C2 (the five thin notebooks, the segmentation check of the real CoralSCOP, the README quickstart, the stale-clone fix of the bootstrap cell); dry-run on a synthetic Drive only; what each dry run covered and could not; the end-to-end run to do before `notebooks/legacy/` is deleted.
@@ -96,7 +97,8 @@ Last updated 2026-10-13 (V2 excluded, exploration detached).
 **Update 2026-12-07 (label-free round 1)**
 - Decided: Favia merged into Dipsastraea; look-alike groups with a fixed cut-off of 0.10. Expert landscape rows 34/51 → 36/51 (the merge), no row broken.
 - The expert set holds confident crops only (page 1: the 2 most confident crops per predicted genus; page 2: 40 random crops at confidence ≥ 0.5; median 0.99, against 0.36 over all crops). It cannot show the effect of a non-coral gate or of group answers; check those on clusters and Al-Wajh.
-- The CLIP preprocessing centre-crops: 45% of kept crops lose over a quarter of their long side. `crops.square_pad` fixes it; the GPU re-run is pending (notebook 02).
+- The CLIP preprocessing centre-crops: 45% of kept crops lose over a quarter of their long side. `crops.square_pad` was tried on 2026-12-10 and **rejected**: 26/45 against 31/45 on the expert landscape rows it reached, 5 broken, none fixed, and Acropora inflated to 21% of crops.
+- Colab from another Google account: the account needs edit access to the shared `CoralsMasking` and a shortcut to it; setup now refuses an account's own older copy (Drive ID check).
 
 **Update 2026-12-06 (literature sweep)**
 - Working assumption from the user: **no new expert labels.** The existing expert set stays usable, as a fixed test that nothing is trained or tuned on.
