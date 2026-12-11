@@ -4,7 +4,7 @@
 
 **Who.** Arielle (project lead, not a coral taxonomist), on a review page. "Dead coral" is answered as **not coral**, which is also how the head's margin counts the `Dead_coral` class.
 
-**Status.** In progress: 30 of 88 cards answered on 2026-12-11. Snapshot: `answers_2026-12-11.csv`. Re-run `summarize.py` on a newer snapshot when more answers come in, and update this file.
+**Status.** Finished 2026-12-11: 92 answers (the 88 cards plus 4 answered before the named expert crops were removed). Final snapshot: `answers_2026-12-11_final.csv` (`answers_2026-12-11.csv` is the 30-answer interim). The reviewer is not a coral expert; dead vs alive and blurred crops are the least certain calls.
 
 ## What was built
 
@@ -25,18 +25,19 @@
 
 **Changed during the review.** The reviewer pointed out that crops Assaf had already named need no coral / not-coral answer. The 15 named crops (10 hard corals, 5 soft corals) were removed from the page, leaving 88. Four of them had already been answered (all "coral", consistent with Assaf). The 16 "unidentifiable" rows stayed: Assaf could not name a genus, which does not say whether the crop is coral at all.
 
-## Result so far (30 answers: 11 coral, 12 not coral, 7 unsure)
+## Result (92 answers: 32 coral, 45 not coral, 15 unsure)
 
-From `python summarize.py answers_2026-12-11.csv`:
+From `python summarize.py answers_2026-12-11_final.csv` and `python deeper.py answers_2026-12-11_final.csv <manifest.parquet>`:
 
-- **At margin 0 the head calls almost everything non-coral.** It called non-coral all 12 crops the reviewer called not coral (dead coral, dead coral with algae, giant clams), and also 9 of the 11 she called coral. That includes all 4 Assaf-named corals she answered. Median margin: coral 0.63, not coral 0.79, so the score barely separates them.
-- **Head vs clusters** (17 cluster-sample crops with a clear call): each agrees with the reviewer on 14. On the deciding group ("coral cluster, head says non-coral") she said coral on 3 and not coral (dead coral) on 3.
-- **Labels fit what she sees:** yes 3, partly 12, no 13, blank 2. "Partly" is mostly dead coral (`Dead_coral`, `Rock`, `Algae_*`). On living corals the top classes are rarely right (`Sand`, `Rock`, `Sea_cucumber`, `Useless`).
-- **Assaf-unidentifiable:** 2 coral (both noted as blurred), 2 unsure. The head rejected both corals strongly (margins about 0.91).
+- **What the non-corals are:** 37 of 45 dead coral (often with algae), 8 giant clams. Dead coral is the main non-coral object among these crops; sand and rubble barely appear.
+- **The head's margin ranks well, but margin 0 is the wrong cut-off.** AUC (non-coral vs coral): 0.80 on the cluster sample, 0.87 within the coral clusters, 0.75 over all clear calls without a blur note, 0.68 over all clear calls. At margin 0 it flags 96% of non-corals and 59% of corals; at 0.7, 49% and 25%; at 0.8, 31% and 16%.
+- **Its weak spot is blurred living corals.** Assaf's unidentifiable crops: the reviewer called 10 coral, 5 unsure, 1 not; most of the coral ones are noted as blurred and get high margins.
+- **The head beats the clusters.** On 62 cluster-sample crops with a clear call the head (at margin 0) agrees with the reviewer on 53, the clusters on 48. The "coral clusters" hold a lot of dead coral: in "coral cluster, head says non-coral" she called 11 of 15 not coral; in "coral cluster, head agrees" 11 of 11 coral. So the October clusters are a poor stand-in for coral / not coral, and the head's within-cluster ranking is the better signal.
+- **Labels fit:** yes 24, partly 37, no 27, blank 4. They fit dead coral and well-defined living colonies; blurred corals and clams get `Sand`, `Rock`, `Sea_cucumber`, `Useless`.
+- **The pipeline's blur measure does not see the blur she saw.** The 12 crops with a "blurred" note sit at a median 70th percentile of sharpness among all 16,080 kept crops (others: 61st); AUC 0.44, no better than chance. The blur filter has not changed since 2026-10-11 (masked-crop Laplacian variance >= 80, which removes 0.7% of crops; the mask outline reads as sharp). See `docs/algorithm_ideas.md` idea 2.
 
-**Reading (provisional).** As a coral / not-coral gate at margin 0, the head would throw out most real corals. It may still be useful as a narrower "dead coral or giant clam" flag, or at a much higher cut-off. The crops were chosen to hit disagreements, so none of these counts is a rate over all crops. This complements the expert-set result (AUC 0.84 non-targets vs hard corals): that test had almost no substrate or dead coral in it.
+**Reading.** As a non-coral signal, the head is useful for dead coral and clams if its cut-off is set from labels (not 0), and blurred crops are removed first by a working blur gate. Whether dead coral should be excluded at all is a domain question (does the survey count only living colonies?). The crops were chosen to hit disagreements, so none of these counts is a rate over all crops, and the labels are a non-expert's.
 
 ## Next
 
-- Finish the 88 cards, re-run `summarize.py`, update this file and `docs/attempts_log.md`.
 - Idea from the reviewer: the same kind of visual check for the October clusters (are cluster 8 and 14 pure, and what do the coral clusters really hold), to see whether the clusters are the more usable non-coral signal.
