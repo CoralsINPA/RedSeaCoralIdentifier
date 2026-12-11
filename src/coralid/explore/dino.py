@@ -136,6 +136,59 @@ class DinoVdeauEncoder(_DinoEncoder):
         return self.model(batch).pooler_output
 
 
+# DinoVdeau's own 31 classes (config.json id2label), split for a non-coral score (round 4,
+# 2026-12-11). "Coral" is every class that is living or bleached hard coral or Millepora.
+DINOVDEAU_CORAL = (
+    "Acropore_branched", "Acropore_digitised", "Acropore_sub_massive", "Acropore_tabular",
+    "Bleached_coral", "Living_coral", "Millepore", "No_acropore_encrusting",
+    "No_acropore_foliaceous", "No_acropore_massive", "No_acropore_solitary",
+    "No_acropore_sub_massive",
+)  # fmt: skip
+
+
+def dinovdeau_head(num_features: int, num_labels: int, dropout: float = 0.5) -> Any:
+    """DinoVdeau's classifier, as its training code builds it (SeatizenDOI/DinoVdeau,
+    `src/model/model_setup.py`, `create_head`): two Linear-ReLU-BatchNorm-Dropout blocks
+    halving the width, then a Linear to the labels. It reads Dinov2ForImageClassification's
+    input, the class token concatenated with the mean patch token (2 x 1024)."""
+    from torch import nn
+
+    sizes = [num_features, num_features // 2, num_features // 4]
+    layers: list[Any] = []
+    for n_in, n_out in zip(sizes[:-1], sizes[1:], strict=True):
+        layers += [nn.Linear(n_in, n_out), nn.ReLU(), nn.BatchNorm1d(n_out), nn.Dropout(dropout)]
+    layers.append(nn.Linear(sizes[-1], num_labels))
+    return nn.Sequential(*layers)
+
+
+class DinoVdeauClassifier(_DinoEncoder):
+    """DinoVdeau-large with its own head: sigmoid scores of its 31 reef classes (multilabel).
+
+    `DinoVdeauEncoder` loads the backbone only (`AutoModel`), which drops the head; this class
+    rebuilds the head and loads every weight of `model.safetensors` strictly.
+    """
+
+    def __init__(self, device: str | None = None, *, model: Any = None) -> None:
+        """Load the model. `model` skips the download (for tests)."""
+        if model is None:
+            from huggingface_hub import hf_hub_download
+            from safetensors.torch import load_file
+            from transformers import AutoConfig, Dinov2ForImageClassification
+
+            source = DINO_MODELS["dinovdeau-l"]["source"]
+            logger.info("Loading %s with its classifier head", source)
+            config = AutoConfig.from_pretrained(source)
+            model = Dinov2ForImageClassification(config)
+            model.classifier = dinovdeau_head(2 * config.hidden_size, config.num_labels)
+            model.load_state_dict(load_file(hf_hub_download(source, "model.safetensors")))
+        super().__init__("dinovdeau-l", model, device)
+        config = self.model.config
+        self.labels = [config.id2label[i] for i in range(config.num_labels)]
+
+    def _forward(self, batch: Any) -> Any:
+        return self.model(pixel_values=batch).logits.sigmoid()
+
+
 def load_dino_encoder(model: str, device: str | None = None) -> ImageEncoder:
     """Load a DINO model by name: `dinov2-s14` or `dinovdeau-l`."""
     if model == "dinov2-s14":
