@@ -1,0 +1,152 @@
+"""Focus (blur) measures that look only inside the coral.
+
+The pipeline's blur filter (`filters.laplacian_variance` on the masked crop) also measures the
+artificial edge between the mask and the black background, so blurred corals pass it (checked
+2026-12-11: the crops a reviewer called blurred were not lower on it, AUC 0.44). The measures
+here are computed on the photo itself (real surroundings, no black), and read only at pixels
+of the mask eroded away from its outline, so the outline cannot count.
+
+Candidates, chosen later from labelled crops (`docs/experiments/2026-12-11_blur_measures/`):
+- `lap_full`: variance of the Laplacian at full resolution;
+- `lap_224`, `tenengrad_224`: Laplacian variance and mean squared Sobel gradient after resizing
+  the crop so its long side is 224 px, the size the model sees (shrinking hides mild blur);
+- `lap_norm_224`, `hf_ratio_224`: the same divided by the crop's own contrast (intensity
+  variance), so dark or hazy but sharp crops are not penalised; `hf_ratio_224` is the energy
+  left after removing a Gaussian blur (sigma 1.5) relative to that variance;
+- `photo_lap`: Laplacian variance of the whole photo at 1024 px (whole-photo focus).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from typing import Any
+
+import cv2
+import numpy as np
+import pandas as pd
+
+from coralid.masks import decode_segmentation
+
+MODEL_SIDE = 224
+PHOTO_SIDE = 1024
+ERODE_FRAC = 0.04  # erosion radius as a share of the crop's long side
+MIN_INNER_PX = 200  # at 224 px; below this the erosion is reduced
+CROP_MEASURES = (
+    "lap_full",
+    "lap_224",
+    "tenengrad_224",
+    "lap_norm_224",
+    "hf_ratio_224",
+)
+
+
+def _gray(img_rgb: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY).astype(np.float64)
+
+
+def _resize_long(img: np.ndarray, side: int, interpolation: int) -> np.ndarray:
+    h, w = img.shape[:2]
+    f = side / max(h, w)
+    size = (max(1, round(w * f)), max(1, round(h * f)))
+    return cv2.resize(img, size, interpolation=interpolation)
+
+
+def inner_mask(mask: np.ndarray, erode_frac: float = ERODE_FRAC, min_px: int = 1) -> np.ndarray:
+    """The mask eroded by `erode_frac` of its long side, halved until at least `min_px` remain.
+
+    Falls back to a 1-px erosion, then to the mask itself, for thin or tiny masks.
+    """
+    m = mask.astype(np.uint8)
+    radius = max(1, round(erode_frac * max(m.shape)))
+    while True:
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
+        inner = cv2.erode(m, k).astype(bool)
+        if inner.sum() >= min_px or radius == 1:
+            break
+        radius = max(1, radius // 2)
+    return inner if inner.any() else mask.astype(bool)
+
+
+def region(
+    img: np.ndarray, bbox: Sequence[float], segmentation: Any
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The bbox region of the photo (unmasked) and the mask inside it; None if empty."""
+    height, width = img.shape[:2]
+    mask = decode_segmentation(segmentation, height, width)
+    x, y, w, h = map(int, bbox)
+    x, y = max(0, x), max(0, y)
+    w, h = min(w, width - x), min(h, height - y)
+    if w <= 0 or h <= 0:
+        return None
+    m = mask[y : y + h, x : x + w].astype(bool)
+    if not m.any():
+        return None
+    return img[y : y + h, x : x + w], m
+
+
+def _measures_at(gray: np.ndarray, inner: np.ndarray) -> dict[str, float]:
+    lap = cv2.Laplacian(gray, cv2.CV_64F)
+    gx = cv2.Sobel(gray, cv2.CV_64F, 1, 0)
+    gy = cv2.Sobel(gray, cv2.CV_64F, 0, 1)
+    resid = gray - cv2.GaussianBlur(gray, (0, 0), 1.5)
+    contrast = float(gray[inner].var()) + 1.0
+    lap_var = float(lap[inner].var())
+    return {
+        "lap": lap_var,
+        "tenengrad": float((gx[inner] ** 2 + gy[inner] ** 2).mean()),
+        "lap_norm": lap_var / contrast,
+        "hf_ratio": float((resid[inner] ** 2).mean()) / contrast,
+        "contrast": contrast - 1.0,
+        "inner_px": float(inner.sum()),
+    }
+
+
+def crop_focus(img: np.ndarray, bbox: Sequence[float], segmentation: Any) -> dict[str, float]:
+    """All crop-level focus measures of one mask (NaN if the crop is empty)."""
+    r = region(img, bbox, segmentation)
+    if r is None:
+        return {k: float("nan") for k in (*CROP_MEASURES, "contrast_224", "inner_px_224")}
+    crop, mask = r
+    full = _measures_at(_gray(crop), inner_mask(mask))
+    small = _resize_long(crop, MODEL_SIDE, cv2.INTER_AREA)
+    small_mask = _resize_long(mask.astype(np.uint8), MODEL_SIDE, cv2.INTER_NEAREST).astype(bool)
+    at224 = _measures_at(_gray(small), inner_mask(small_mask, min_px=MIN_INNER_PX))
+    return {
+        "lap_full": full["lap"],
+        "lap_224": at224["lap"],
+        "tenengrad_224": at224["tenengrad"],
+        "lap_norm_224": at224["lap_norm"],
+        "hf_ratio_224": at224["hf_ratio"],
+        "contrast_224": at224["contrast"],
+        "inner_px_224": at224["inner_px"],
+    }
+
+
+def photo_focus(img: np.ndarray) -> float:
+    """Laplacian variance of the whole photo with its long side at 1024 px."""
+    small = _resize_long(img, PHOTO_SIDE, cv2.INTER_AREA)
+    return float(cv2.Laplacian(_gray(small), cv2.CV_64F).var())
+
+
+def focus_table(cfg: Any, image_names: Iterable[str], uids: set[str] | None = None) -> pd.DataFrame:
+    """Focus measures for the masks of the given photos (only `uids` if given).
+
+    One row per mask: `uid`, the crop measures, `contrast_224`, `inner_px_224`, `photo_lap`.
+    Photos are loaded in their mask JSON's frame.
+    """
+    from coralid.images import load_in_mask_frame
+    from coralid.masks import json_name_for, load_mask_json
+
+    rows = []
+    for name in image_names:
+        mf = load_mask_json(cfg.json_dir / json_name_for(name))
+        img = load_in_mask_frame(cfg.images_dir / name, *mf.frame)
+        p = photo_focus(img)
+        for coral_id, ann in mf.by_id().items():
+            uid = f"{name}#{coral_id}"
+            if uids is not None and uid not in uids:
+                continue
+            rows.append(
+                {"uid": uid, **crop_focus(img, ann["bbox"], ann["segmentation"]), "photo_lap": p}
+            )
+    return pd.DataFrame(rows)
