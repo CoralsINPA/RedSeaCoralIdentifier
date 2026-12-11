@@ -9,6 +9,7 @@ from coralid.focus import (
     inner_mask,
     photo_focus,
     route_blurred,
+    route_if_measured,
 )
 from coralid.masks import encode_mask
 
@@ -94,3 +95,20 @@ def test_route_blurred_answers_unidentifiable_and_drops_the_tail():
     assert list(out["group_or_genus"]) == ["Acropora", UNIDENTIFIABLE, "Millepora", "Favia"]
     assert list(out["predicted_genus"]) == ["Acropora", "Porites", "Millepora", "Favia"]
     assert "group_or_genus" in route_blurred(preds.drop(columns="group_or_genus"), focus)
+
+
+def test_route_if_measured_waits_for_the_full_table():
+    preds = pd.DataFrame(
+        {"image_name": ["a.jpg", "a.jpg"], "coral_id": [1, 2], "predicted_genus": ["A", "B"]}
+    )
+    out, why = route_if_measured(preds, None)
+    assert out is None and "skipped" in why
+    half = pd.DataFrame({"uid": ["a.jpg#1"], "lap_norm_224": [0.03], "inner_px_224": [9000]})
+    out, why = route_if_measured(preds, half)
+    assert out is None and "50.0%" in why
+    full = pd.DataFrame(
+        {"uid": ["a.jpg#1", "a.jpg#2"], "lap_norm_224": [0.03, 0.5], "inner_px_224": [9000, 9000]}
+    )
+    out, why = route_if_measured(preds, full)
+    assert list(out["group_or_genus"]) == [UNIDENTIFIABLE, "B"]
+    assert "blurred 1" in why and "ok 1" in why

@@ -92,7 +92,7 @@ Even so, the flagged crops of each genus that were looked at mostly do look blur
 - **Only 12 positives,** all from one non-expert reviewer. Every AUC has a wide interval, and "blurred" is her note, not a measured property.
 - **Genus labels here are the model's predictions,** not checked. The texture effect is therefore only roughly measured, and no per-genus line was tried.
 - **The full 16,080-crop pass has not run.** `compute_focus.py`, the Colab cell, is ready. All rates above come from 2,956 local crops (107 labelled photos and 150 random ones), and about 12% unidentifiable for the whole run is an estimate.
-- **The routing is not yet called from a notebook,** because it needs the full focus table. The old `sharpness >= 80` manifest filter is still in place.
+- **The routing waits for the full blur scores.** The old `sharpness >= 80` manifest filter is still in place. The last cell before *Next* in `notebooks/02_zero_shot.ipynb` calls `route_if_measured`. Once `<reports>/focus_measures_2026-12-11/focus.parquet` covers at least 99% of the crops, it adds the variant `merged+groups+blur` to the expert comparison and saves `predictions_blur_routed.parquet` in that run's `label_free_variants` folder. Until then it prints that it skipped, and nothing changes. A check on the local crops: on the 51 landscape expert rows, routing costs exactly the two hard corals named above (36 to 34 of 51).
 
 ## History
 

@@ -43,6 +43,8 @@ MIN_INNER_224 = 2000  # interior pixels at 224 px below this: "unknown_small", l
 UNIDENTIFIABLE = "unidentifiable"
 BLUR_OK, BLUR_FLAGGED, BLUR_DROP = "ok", "blurred", "drop"
 BLUR_SMALL, BLUR_UNMEASURED = "unknown_small", "unmeasured"
+FOCUS_TABLE = "focus_measures_2026-12-11/focus.parquet"  # under reports_dir, from compute_focus.py
+MIN_COVERAGE = 0.99  # share of predicted crops the focus table must cover before routing runs
 CROP_MEASURES = (
     "lap_full",
     "lap_224",
@@ -214,3 +216,36 @@ def route_blurred(
     out["group_or_genus"] = out["group_or_genus"].astype(object)
     out.loc[out["blur_status"] == BLUR_FLAGGED, "group_or_genus"] = UNIDENTIFIABLE
     return out[out["blur_status"] != BLUR_DROP].reset_index(drop=True)
+
+
+def full_focus_table(cfg: Any) -> pd.DataFrame | None:
+    """The focus table of the whole run (`<reports>/FOCUS_TABLE`), or None if it is not there."""
+    from pathlib import Path
+
+    path = Path(cfg.reports_dir) / FOCUS_TABLE
+    return pd.read_parquet(path) if path.exists() else None
+
+
+def route_if_measured(
+    predictions: pd.DataFrame, focus: pd.DataFrame | None, min_coverage: float = MIN_COVERAGE
+) -> tuple[pd.DataFrame | None, str]:
+    """`route_blurred` only when `focus` covers the predictions; else `(None, why it was skipped)`.
+
+    Until the full focus table exists the pipeline is unchanged (the manifest's sharpness
+    filter alone), so a notebook can call this before and after the Colab focus run.
+    """
+    if focus is None or focus.empty:
+        return None, f"blur routing skipped: no focus table at <reports>/{FOCUS_TABLE}"
+    uid = predictions["image_name"].astype(str) + "#" + predictions["coral_id"].astype(str)
+    covered = float(uid.isin(set(focus["uid"])).mean()) if len(uid) else 0.0
+    if covered < min_coverage:
+        return None, f"blur routing skipped: the focus table covers {covered:.1%} of the crops"
+    out = route_blurred(predictions, focus)
+    counts = pd.Series(
+        blur_status(
+            uid.map(focus.drop_duplicates("uid").set_index("uid")["lap_norm_224"]),
+            uid.map(focus.drop_duplicates("uid").set_index("uid")["inner_px_224"]),
+        )
+    ).value_counts()
+    summary = ", ".join(f"{k} {v}" for k, v in counts.items())
+    return out, f"blur routing on {len(predictions)} crops: {summary}"
