@@ -35,3 +35,12 @@ def test_margin_and_separation():
     assert noncoral_margin(scores).round(2).tolist() == [0.7, -0.7]
     assert separation([0.9, 0.8], [0.1, 0.2]) == 1.0
     assert separation([0.5], [0.5]) == 0.5
+
+
+def test_old_attention_names_are_mapped_and_others_kept():
+    from coralid.explore.dino import match_weight_names
+
+    old = {"dinov2.encoder.layer.0.attention.attention.query.weight": 1, "classifier.0.weight": 2}
+    expected = {"dinov2.encoder.layer.0.attention.q_proj.weight", "classifier.0.weight"}
+    assert set(match_weight_names(old, expected)) == expected
+    assert match_weight_names({"classifier.0.weight": 2}, expected) == {"classifier.0.weight": 2}

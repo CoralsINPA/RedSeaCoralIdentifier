@@ -161,6 +161,27 @@ def dinovdeau_head(num_features: int, num_labels: int, dropout: float = 0.5) -> 
     return nn.Sequential(*layers)
 
 
+# transformers 5 renamed DINOv2's attention weights; DinoVdeau's checkpoint has the old names.
+_V4_ATTENTION_NAMES = {
+    ".attention.attention.query.": ".attention.q_proj.",
+    ".attention.attention.key.": ".attention.k_proj.",
+    ".attention.attention.value.": ".attention.v_proj.",
+    ".attention.output.dense.": ".attention.o_proj.",
+}
+
+
+def match_weight_names(state: dict[str, Any], expected: set[str]) -> dict[str, Any]:
+    """Rename a checkpoint's older attention weight names to the ones the model expects."""
+    if set(state) <= expected:
+        return state
+    renamed = {}
+    for key, value in state.items():
+        for old, new in _V4_ATTENTION_NAMES.items():
+            key = key.replace(old, new)
+        renamed[key] = value
+    return renamed
+
+
 class DinoVdeauClassifier(_DinoEncoder):
     """DinoVdeau-large with its own head: sigmoid scores of its 31 reef classes (multilabel).
 
@@ -180,7 +201,8 @@ class DinoVdeauClassifier(_DinoEncoder):
             config = AutoConfig.from_pretrained(source)
             model = Dinov2ForImageClassification(config)
             model.classifier = dinovdeau_head(2 * config.hidden_size, config.num_labels)
-            model.load_state_dict(load_file(hf_hub_download(source, "model.safetensors")))
+            state = load_file(hf_hub_download(source, "model.safetensors"))
+            model.load_state_dict(match_weight_names(state, set(model.state_dict())))
         super().__init__("dinovdeau-l", model, device)
         config = self.model.config
         self.labels = [config.id2label[i] for i in range(config.num_labels)]
