@@ -38,6 +38,10 @@ Steps 1-7 of the blur plan:
 
 The flag line 0.055 was chosen as the highest line costing at most 2 of Assaf's 54 hard corals, i.e. on the expert set, against the project rule. The expert comparison (36 to 34 of 51) is therefore by construction. Kept as a provisional value; to be re-chosen from the ~200-crop review or from the reviewer's labels plus a target flag rate. Fixed in code: `grouped_accuracy` reports `unidentifiable` and `no_answer` apart from `wrong`; `postprocess.answered` keeps set-aside crops out of the genus mix in `02_zero_shot`; `focus._uids` normalises keys. 614 tests pass.
 
+## Full run (same day)
+
+All 16,080 crops measured. 10.7% flagged, 1.1% dropped. Expert landscape: 34 exact + 2 unidentifiable + 15 wrong (was 36 + 0 + 15). Genus mix barely moves (gap 59.8 to 61.4 points). 4 of Assaf's 16 unidentifiable rows flagged. Details: `docs/blur_filter.md`.
+
 ## Next
 
 - Run `compute_focus.py` in Colab for the full counts.

@@ -96,6 +96,27 @@ Even so, the flagged crops of each genus that were looked at mostly do look blur
 - **The full 16,080-crop pass has not run.** `compute_focus.py`, the Colab cell, is ready. All rates above come from 2,956 local crops (107 labelled photos and 150 random ones), and about 12% unidentifiable for the whole run is an estimate.
 - **The routing waits for the full blur scores.** The old `sharpness >= 80` manifest filter is still in place. The last cell before *Next* in `notebooks/02_zero_shot.ipynb` calls `route_if_measured`. Once `<reports>/focus_measures_2026-12-11/focus.parquet` covers at least 99% of the crops, it adds the variant `merged+groups+blur` to the expert comparison and saves `predictions_blur_routed.parquet` in that run's `label_free_variants` folder. Until then it prints that it skipped, and nothing changes. A check on the local crops: on the 51 landscape expert rows, routing sets aside exactly the two hard corals named above (36 to 34 of 51 exact; by construction, see the correction above). Since the review, the comparison table counts those rows as `unidentifiable` (and removed rows as `no_answer`), not as `wrong`, and the genus mix leaves out crops set aside as unidentifiable (`postprocess.answered`).
 
+## Full run (2026-12-11)
+
+`compute_focus.py` measured all 16,080 kept crops (Colab CPU, about 80 minutes; `<reports>/focus_measures_2026-12-11/focus.parquet`, every crop covered, no missing value). Routing with the provisional lines:
+
+| Status | Crops | Share |
+|---|---|---|
+| ok (keeps its label) | 14,098 | 87.7% |
+| blurred, answered "unidentifiable" | 1,724 | 10.7% |
+| dropped (below 0.016) | 173 | 1.1% |
+| too small to judge (keeps its label) | 85 | 0.5% |
+
+Expert landscape rows (51 in-set), computed off Colab with the notebook's code on the same inputs:
+
+| Variant | Exact | Unidentifiable | Wrong |
+|---|---|---|---|
+| baseline | 34 | 0 | 17 |
+| merged+groups | 36 | 0 | 15 |
+| merged+groups+blur | 34 | 2 | 15 |
+
+The two set aside are P1300554#9 (Pavona) and IMG_7067#23 (Millepora), as expected (by construction, see the correction above). No row became wrong. Genus mix against the survey (unidentifiable crops left out): Pavona 12.9% to 12.4% (survey 0.4%), Millepora 5.9% to 4.8% (6.1%), Porites 6.9% to 6.3% (3.9%), Dipsastraea 13.6% to 14.4% (11.2%), Acropora 13.8% to 14.8% (13.5%); summed absolute gap 59.8 to 61.4 points. Blur routing does not fix the genus mix; the Pavona over-prediction is a separate problem. Of Assaf's 16 unidentifiable rows, 4 are routed to unidentifiable (3 landscape, 1 portrait): most of his unidentifiable crops are not low on this measure. The "not coral" override could not be checked: no non-coral call is in the pipeline yet.
+
 ## History
 
 - 2026-10-11: masked-crop Laplacian filter (>= 80) taken over from the legacy code.
