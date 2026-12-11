@@ -295,11 +295,3 @@ def test_rescore_scores_saved_features_with_other_prompts_and_never_overwrites(c
     assert baseline_paths(other).predictions.exists()
     with pytest.raises(FileExistsError):
         rescore(other, encoder=FakeEncoder())
-
-
-def test_square_pad_gets_its_own_files(cfg):
-    from dataclasses import replace
-
-    square = replace(cfg, crops=replace(cfg.crops, square_pad=True))
-    assert baseline_paths(square).features.name.endswith("_square.npz")
-    assert baseline_paths(square).predictions != baseline_paths(cfg).predictions

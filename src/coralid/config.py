@@ -130,7 +130,6 @@ class CropConfig:
     padding_pct: float = 0.05  # masked crops
     bbox_padding_pct: float = 0.15  # bbox crops
     min_visible: int = 500  # minimum non-background pixels in a masked crop
-    square_pad: bool = False  # pad the masked crop to a square before the model's centre crop
 
     def __post_init__(self) -> None:
         if self.mode not in CROP_MODES:

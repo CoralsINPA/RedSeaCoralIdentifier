@@ -98,12 +98,11 @@ def prompts_tag(cfg: Config) -> str:
 def baseline_paths(cfg: Config, subset: str = "all") -> BaselinePaths:
     """File locations of a configuration: `finetuned-bioclip__taxonomy_v1__hard20__all.parquet`."""
     zs = cfg.zero_shot
-    square = "_square" if cfg.crops.square_pad else ""
-    name = f"{zs.model}__{prompts_tag(cfg)}__{zs.label_set}__{subset}{square}"
+    name = f"{zs.model}__{prompts_tag(cfg)}__{zs.label_set}__{subset}"
     return BaselinePaths(
         name=name,
         predictions=cfg.predictions_dir / f"{name}.parquet",
-        features=cfg.features_dir / f"{zs.model}__{cfg.crops.mode}{square}.npz",
+        features=cfg.features_dir / f"{zs.model}__{cfg.crops.mode}.npz",
         parts_dir=cfg.predictions_dir / "parts",
     )
 
@@ -111,7 +110,7 @@ def baseline_paths(cfg: Config, subset: str = "all") -> BaselinePaths:
 # Settings that decide the results, by config section. Others (batch_size) only change speed.
 RESULT_SETTINGS = {
     "zero_shot": ("model", "label_set", "prompt_format", "prompt_set", "logit_scale"),
-    "crops": ("mode", "background", "padding_pct", "min_visible", "square_pad"),
+    "crops": ("mode", "background", "padding_pct", "min_visible"),
     "filters": (
         "min_area",
         "containment_thresh",

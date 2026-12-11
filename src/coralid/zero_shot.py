@@ -25,7 +25,7 @@ import pandas as pd
 from coralid._atomic import atomic_path
 from coralid.batch import ResumableRun
 from coralid.config import CropConfig
-from coralid.crops import masked_crop, pad_to_square
+from coralid.crops import masked_crop
 from coralid.encoders import Encoder
 from coralid.genera import GeneraConfig, build_prompts
 from coralid.images import load_in_mask_frame
@@ -196,8 +196,6 @@ def _image_items(
                 f"has fewer than {crops.min_visible} visible pixels (manifest from another "
                 "crop config?)"
             )
-        if crops.square_pad:
-            crop = pad_to_square(crop, crops.background)
         items.append(encoder.preprocess(Image.fromarray(crop)))
     return items
 

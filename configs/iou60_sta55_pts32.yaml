@@ -37,7 +37,6 @@ crops:
   padding_pct: 0.05
   bbox_padding_pct: 0.15
   min_visible: 500
-  square_pad: false  # true: pad to a square so the model's centre crop keeps the whole colony
 zero_shot:
   model: finetuned-bioclip
   label_set: hard20
