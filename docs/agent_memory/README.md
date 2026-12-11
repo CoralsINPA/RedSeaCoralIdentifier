@@ -32,7 +32,14 @@ The snapshots were imported from the claude.ai project memory on 2026-10-11.
 
 ## Current understanding
 
-Last updated 2026-10-13 (V2 excluded, exploration detached).
+**December 2026 (updated 2026-12-11). Start with `docs/handoff_2026-12-11.md`.**
+- Label-free rounds: Favia merge + look-alike groups adopted (expert landscape 34 to 36/51, on main); square padding, WoRMS prompts and the distractor gate rejected; Al-Wajh blocked.
+- Non-coral: DinoVdeau's own head (branch `feat/dinovdeau-head`) separates non-corals, mostly dead coral and giant clams (AUC 0.80-0.87 on reviewed crops, 0.84 on the expert set); its cut-off must come from labels. The October clusters are a poor yardstick.
+- Blur: the old filter does not see blur; `lap_norm_224` (AUC 0.79) measured on all 16,080 crops; routing to "unidentifiable" (branch `feat/blur-flag`) flags 10.7%, leaves the genus mix unchanged; its line 0.055 was chosen on the expert set by mistake and is provisional.
+- In flight: a blind 120-crop coral audit to set both lines without the expert set (`docs/experiments/2026-12-11_coral_audit/`).
+- Largest open error: Pavona over-prediction (about 12% of crops vs 0.4% in the survey).
+
+**October state (2026-10-13), still valid unless the December block above says otherwise:**
 
 **Pipeline**
 - **Decided 2026-10-11:** the final label set is the **20 hard genera**. The main line is the WC path: `weak_classification.ipynb`, BioCLIP-FT zero-shot over CoralSCOP masks from run `iou60_sta55_pts32` (44,211 masks, about 14,224 crops after filtering).
