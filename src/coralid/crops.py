@@ -116,16 +116,19 @@ def masked_square_crop(
     crop = masked[y : y + h, x : x + w]
     if crop.size == 0:
         return None
-    h_c, w_c = crop.shape[:2]
-    side = max(h_c, w_c)
-    pad_y = (side - h_c) // 2
-    pad_x = (side - w_c) // 2
+    return pad_to_square(crop)
+
+
+def pad_to_square(crop: np.ndarray, background: str = "black") -> np.ndarray:
+    """Pad a crop to a centred square with the background colour.
+
+    The CLIP preprocessing resizes the short side to 224 and centre-crops the long side, so an
+    unpadded 3:1 crop loses two thirds of the colony; a square loses nothing.
+    """
+    h, w = crop.shape[:2]
+    side = max(h, w)
+    top, left = (side - h) // 2, (side - w) // 2
+    value = [_background_value(background)] * 3
     return cv2.copyMakeBorder(
-        crop,
-        pad_y,
-        side - h_c - pad_y,
-        pad_x,
-        side - w_c - pad_x,
-        cv2.BORDER_CONSTANT,
-        value=[0, 0, 0],
+        crop, top, side - h - top, left, side - w - left, cv2.BORDER_CONSTANT, value=value
     )

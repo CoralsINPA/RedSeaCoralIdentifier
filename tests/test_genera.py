@@ -86,12 +86,16 @@ def test_prompt_set_sizes_and_kinds(cfg):
         "descriptive": 20,
         "common": 20,
         "hybrid": 10,
+        "worms_v1": 20,
+        "reefnet_v1": 20,
     }
     assert {n: p.kind for n, p in cfg.prompt_sets.items()} == {
         "taxonomy_v1": "taxonomy",
         "descriptive": "descriptive",
         "common": "common",
         "hybrid": "hybrid",
+        "worms_v1": "taxonomy",
+        "reefnet_v1": "taxonomy",
     }
     assert [n for n, p in cfg.prompt_sets.items() if p.incomplete] == ["hybrid"]
 
@@ -193,3 +197,11 @@ def test_load_genera_from_an_explicit_path_and_missing_file(tmp_path):
 def test_default_path_points_into_the_repository():
     assert default_genera_path().name == "genera.yaml"
     assert default_genera_path().parent.name == "configs"
+
+
+def test_worms_v1_uses_the_worms_families(cfg):
+    prompts = cfg.prompt_set("worms_v1").prompts
+    assert prompts["Favites"] == "Animalia Cnidaria Anthozoa Scleractinia Merulinidae Favites"
+    assert prompts["Leptastrea"].split()[-2] == "Leptastreidae"
+    assert prompts["Millepora"] == cfg.prompt_set("taxonomy_v1").prompts["Millepora"]
+    assert "Faviidae" not in " ".join(prompts.values())

@@ -242,3 +242,56 @@ def test_cli_reports_a_missing_manifest_and_needs_a_command(tmp_path, monkeypatc
     assert "STOPPED" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_a_saved_baseline_made_with_other_crop_settings_is_refused(cfg):
+    run_baseline(cfg, encoder=FakeEncoder())
+    cfg.crops.background = "gray"  # same file names, other crops: the saved results are stale
+    with pytest.raises(BaselineError, match="crops.background"):
+        run_baseline(cfg, encoder=FakeEncoder())
+    with pytest.raises(BaselineError, match="crops.background"):
+        load_baseline(cfg)
+
+
+def test_a_saved_baseline_from_another_manifest_is_refused(cfg):
+    run_baseline(cfg, encoder=FakeEncoder())
+    manifest = pd.read_parquet(cfg.manifest_path)
+    manifest.loc[manifest["keep"].idxmax(), "keep"] = False  # the manifest was rebuilt
+    manifest.to_parquet(cfg.manifest_path, index=False)
+    with pytest.raises(BaselineError, match="1 predicted crop"):
+        run_baseline(cfg, encoder=FakeEncoder())
+
+
+def test_settings_that_do_not_change_results_still_load(cfg):
+    first = run_baseline(cfg, encoder=FakeEncoder())
+    cfg.zero_shot.batch_size = 7  # speed only
+    assert run_baseline(cfg, encoder=FakeEncoder()).status == "already_done"
+    assert load_baseline(cfg).uids == first.uids
+
+
+def test_parts_made_with_other_prompt_text_are_refused(cfg, monkeypatch):
+    with pytest.raises(BaselineIncomplete):
+        run_baseline(cfg, encoder=FakeEncoder(fail_when=lambda items: True))
+    real = baseline_module.build_prompts
+
+    def edited(*args, **kwargs):  # genera.yaml edited: same prompt-set name, other text
+        lists = real(*args, **kwargs)
+        return [[p + " (edited)" for p in prompts] for prompts in lists]
+
+    monkeypatch.setattr(baseline_module, "build_prompts", edited)
+    with pytest.raises(BaselineError, match="other inputs"):
+        run_baseline(cfg, encoder=FakeEncoder())
+
+
+def test_rescore_scores_saved_features_with_other_prompts_and_never_overwrites(cfg):
+    from dataclasses import replace
+
+    from coralid.baseline import rescore
+
+    first = run_baseline(cfg, encoder=FakeEncoder())
+    other = replace(cfg, zero_shot=replace(cfg.zero_shot, prompt_format="descriptive"))
+    rows = rescore(other, encoder=FakeEncoder())
+    assert _uids(rows) == _uids(first.predictions)
+    assert baseline_paths(other).predictions.exists()
+    with pytest.raises(FileExistsError):
+        rescore(other, encoder=FakeEncoder())

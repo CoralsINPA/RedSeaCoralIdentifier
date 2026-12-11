@@ -215,8 +215,12 @@ def distribution_vs_ground_truth(
     predictions: pd.DataFrame,
     gt_csv: str | os.PathLike[str],
     label_set: str | Sequence[str] = "hard20",
+    merges: dict[str, str] | None = None,
 ) -> pd.DataFrame:
     """Predicted genus mix against the survey counts, within the label set.
+
+    `merges` (e.g. `{"Favia": "Dipsastraea"}`) adds a survey genus's count to another's, as
+    `coralid.postprocess.merge_genera` does for the predictions.
 
     The ground-truth file may name its columns `genus`/`count` or `Observation`/`#`; genera
     outside the label set (soft corals and so on) are left out and listed in
@@ -240,6 +244,7 @@ def distribution_vs_ground_truth(
     for name, n in zip(names, counts, strict=True):
         if pd.isna(n):
             continue
+        name = (merges or {}).get(name, name)
         genus = canonical.get(name.lower())
         if genus is None:
             excluded[name] = excluded.get(name, 0.0) + float(n)

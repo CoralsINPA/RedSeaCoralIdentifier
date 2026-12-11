@@ -67,6 +67,11 @@ class GeneraConfig:
     label_sets: dict[str, tuple[str, ...]]
     prompt_sets: dict[str, PromptSet]
     soft_genera: tuple[str, ...] = field(default_factory=tuple)
+    merges: dict[str, str] = field(default_factory=dict)  # genus -> genus it is added to
+    groups: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    group_cutoff: float = 0.10
+    distractors: dict[str, tuple[str, ...]] = field(default_factory=dict)  # coralid.gate
+    gate_threshold: float = 0.5
 
     def genera(self, label_set: str) -> list[str]:
         """The ordered genera of a label set."""
@@ -117,7 +122,16 @@ def _parse(data: dict[str, Any]) -> GeneraConfig:
         )
         for name, spec in data["prompt_sets"].items()
     }
-    return GeneraConfig(label_sets, prompt_sets, tuple(data.get("soft_genera") or ()))
+    return GeneraConfig(
+        label_sets,
+        prompt_sets,
+        tuple(data.get("soft_genera") or ()),
+        dict(data.get("merges") or {}),
+        {name: tuple(members) for name, members in (data.get("groups") or {}).items()},
+        float(data.get("group_cutoff", 0.10)),
+        {name: tuple(texts) for name, texts in (data.get("distractors") or {}).items()},
+        float(data.get("gate_threshold", 0.5)),
+    )
 
 
 @lru_cache(maxsize=8)

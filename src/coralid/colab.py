@@ -46,6 +46,7 @@ DEFAULT_BRANCH = "main"
 DEFAULT_REPO_URL = "https://github.com/CoralsINPA/RedSeaCoralIdentifier"
 DEFAULT_REPO_DIR = "/content/RedSeaCoralIdentifier"
 DRIVE_MOUNT = "/content/drive"
+SHARED_FOLDER_ID = "1LtqWRm2vieTbUGgb1ISfsqVD-g-urPRY"  # the shared CoralsMasking folder
 DATA_ROOT_ENV = "CORALID_DATA_ROOT"  # the same variable as `coralid.config.DATA_ROOT_ENV`
 LOADED_COMMIT_ENV = "CORALID_LOADED_COMMIT"  # the commit this Python process activated
 
@@ -109,8 +110,25 @@ env = setup(
 """
 
 
-def check_data_root(data_root: str | os.PathLike[str]) -> None:
-    """Raise `FileNotFoundError` unless `data_root` exists and holds `results_all/`."""
+def drive_id(path: str | os.PathLike[str]) -> str | None:
+    """The Drive ID of a mounted file or folder (Colab's `user.drive.id` attribute), or None."""
+    try:
+        return os.getxattr(path, "user.drive.id").decode()
+    except (OSError, AttributeError):  # not a Drive mount, or no xattr support (macOS, Windows)
+        return None
+
+
+def check_data_root(
+    data_root: str | os.PathLike[str],
+    *,
+    folder_id: str = SHARED_FOLDER_ID,
+    id_of: Callable[[str | os.PathLike[str]], str | None] = drive_id,
+) -> None:
+    """Raise `FileNotFoundError` unless `data_root` is the shared data folder.
+
+    It must exist and hold `results_all/`, and on Drive it must be the shared folder itself (by
+    Drive ID, directly or through a shortcut), not an account's own older copy at the same path.
+    """
     if not os.path.isdir(data_root):
         raise FileNotFoundError(
             f"DATA_ROOT not found: {data_root}\n"
@@ -123,6 +141,15 @@ def check_data_root(data_root: str | os.PathLike[str]) -> None:
             "So this is not the shared data folder. Most likely Drive is mounted with a different "
             "Google account than the one the data is shared with: Runtime > Disconnect and delete "
             "runtime, run this cell again and choose that account. Otherwise fix DATA_ROOT."
+        )
+    found = id_of(data_root)
+    if found and found != folder_id and folder_id not in os.path.realpath(data_root):
+        raise FileNotFoundError(
+            f"DATA_ROOT is another copy, not the shared CoralsMasking folder: {data_root}\n"
+            f"(Drive ID {found}; the shared folder is {folder_id}.) Open "
+            f"https://drive.google.com/drive/folders/{folder_id}, add a shortcut to it in My Drive "
+            "(right-click > Organize > Add shortcut), then set "
+            'DATA_ROOT = "/content/drive/MyDrive/CoralsMasking" above.'
         )
 
 

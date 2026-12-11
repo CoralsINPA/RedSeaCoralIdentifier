@@ -30,11 +30,19 @@ import pandas as pd
 
 from coralid._atomic import atomic_path, atomic_write_text
 from coralid.batch import ResumableRun
-from coralid.config import Config, write_meta
-from coralid.encoders import Encoder, load_encoder
-from coralid.genera import load_genera
+from coralid.config import Config, CropConfig, meta_path, write_meta
+from coralid.encoders import MODEL_IDS, Encoder, load_encoder
+from coralid.genera import build_prompts, load_genera
 from coralid.manifest import read_manifest
-from coralid.zero_shot import build_text_features, load_embeddings, run_zero_shot, save_embeddings
+from coralid.zero_shot import (
+    _meta_rows,
+    build_text_features,
+    load_embeddings,
+    predictions_table,
+    run_zero_shot,
+    save_embeddings,
+    score,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -99,21 +107,97 @@ def baseline_paths(cfg: Config, subset: str = "all") -> BaselinePaths:
     )
 
 
-def load_baseline(cfg: Config, subset: str = "all") -> BaselineResult:
-    """Read the saved baseline of a configuration (`FileNotFoundError` if it is not there)."""
+# Settings that decide the results, by config section. Others (batch_size) only change speed.
+RESULT_SETTINGS = {
+    "zero_shot": ("model", "label_set", "prompt_format", "prompt_set", "logit_scale"),
+    "crops": ("mode", "background", "padding_pct", "min_visible"),
+    "filters": (
+        "min_area",
+        "containment_thresh",
+        "max_aspect_ratio",
+        "sharpness_threshold",
+        "sharpness_crop",
+        "sharpness_threshold_bbox",
+    ),
+}
+
+
+def load_baseline(cfg: Config, subset: str = "all", check: bool = True) -> BaselineResult:
+    """Read the saved baseline of a configuration (`FileNotFoundError` if it is not there).
+
+    With `check` (the default) the saved files must belong to this config and manifest:
+    `BaselineError` if the meta file records other result-deciding settings, or if the
+    predicted crops are not exactly the manifest's kept crops. The file names hold only the
+    model, prompts, label set and crop mode, so without this check a baseline made before a
+    change of background, filters or manifest would be returned as if it were current.
+    """
     paths = baseline_paths(cfg, subset)
     for path in (paths.predictions, paths.features):
         if not path.exists():
             raise FileNotFoundError(f"{path} not found; run the baseline first")
     predictions = pd.read_parquet(paths.predictions)
     uids, features = load_embeddings(paths.features)
+    if check:
+        check_baseline_matches(cfg, paths, predictions)
     return BaselineResult(predictions, uids, features, paths, "already_done")
 
 
+def check_baseline_matches(cfg: Config, paths: BaselinePaths, predictions: pd.DataFrame) -> None:
+    """Raise `BaselineError` unless the saved baseline was made with this config and manifest."""
+    meta_file = meta_path(paths.predictions)
+    if not meta_file.exists():
+        raise BaselineError(
+            f"{meta_file} not found, so nobody can tell which settings made "
+            f"{paths.predictions.name}. Move the result files aside and run the baseline again."
+        )
+    saved = (json.loads(meta_file.read_text(encoding="utf-8")).get("config")) or {}
+    now = cfg.to_dict()
+    differ = []
+    for section, keys in RESULT_SETTINGS.items():
+        for key in keys:
+            old = (saved.get(section) or {}).get(key, _ABSENT)
+            new = now[section][key]
+            if old is not _ABSENT and old != new:
+                differ.append(f"{section}.{key} was {old!r}, the config says {new!r}")
+    if differ:
+        raise BaselineError(
+            f"{paths.predictions.name} was made with other settings ({'; '.join(differ)}). "
+            "Move the result files aside (or use the config they were made with)."
+        )
+    if not cfg.manifest_path.exists():
+        logger.warning("%s not found; the baseline's crops are not checked", cfg.manifest_path)
+        return
+    manifest = read_manifest(cfg.manifest_path)
+    kept = manifest[manifest["keep"].astype(bool)]
+    expected = _keys(kept)
+    have = _keys(predictions)
+    if have != expected:
+        raise BaselineError(
+            f"{len(expected - have)} kept crop(s) of {cfg.manifest_path.name} have no prediction "
+            f"and {len(have - expected)} predicted crop(s) are not kept rows of it: the baseline "
+            "was made from another manifest. Move the result files aside and run it again."
+        )
+
+
+def _keys(df: pd.DataFrame) -> set[tuple[str, int]]:
+    names, ids = df["image_name"].astype(str), df["coral_id"].astype(int)
+    return set(zip(names, ids, strict=True))
+
+
+_ABSENT = object()  # a setting the meta file does not record (written by an older version)
+
+
 def _fingerprint(kept: pd.DataFrame, cfg: Config, genera: list[str]) -> str:
-    """A short hash of everything that decides the results, to refuse mixed-up parts."""
+    """A short hash of everything that decides the results, to refuse mixed-up parts.
+
+    The prompts go in as text, not only by name: an edit of `genera.yaml` that keeps the
+    prompt-set name must not let a resume mix parts made from two versions of the prompts.
+    """
     zs = cfg.zero_shot
+    family, model_id = MODEL_IDS.get(zs.model, ("open_clip", zs.model))
     payload = {
+        "model_id": model_id,
+        "prompts": build_prompts(zs.label_set, zs.prompt_format, zs.prompt_set, family),
         "uids": sorted(
             f"{n}#{c}" for n, c in zip(kept["image_name"], kept["coral_id"], strict=True)
         ),
@@ -170,6 +254,11 @@ def run_baseline(
         return load_baseline(cfg, subset)
     if any(exists):
         done = paths.predictions if exists[0] else paths.features
+        if exists[1]:
+            raise BaselineError(
+                f"{paths.features} exists but not {paths.predictions.name}: to score the saved "
+                "features with these prompts, use rescore(cfg) (no GPU needed)."
+            )
         raise BaselineError(f"Only {done} exists, not its partner; move it aside and run again.")
 
     manifest_path = cfg.manifest_path
@@ -271,3 +360,43 @@ def _write_metas(
         predictions_file=paths.predictions.name,
         **common,
     )
+
+
+def rescore(cfg: Config, *, encoder: Encoder | None = None, subset: str = "all") -> pd.DataFrame:
+    """Score the saved image features with this config's prompts and write the predictions.
+
+    Text only: the image features come from `features/<model>__<crop>.npz`, so another prompt
+    set or format needs no GPU. Refuses if the predictions file exists, or if the features were
+    made with other crop settings than this config's.
+    """
+    paths = baseline_paths(cfg, subset)
+    if paths.predictions.exists():
+        raise FileExistsError(f"{paths.predictions} exists; refusing to overwrite it")
+    saved = json.loads(meta_path(paths.features).read_text(encoding="utf-8")).get("config", {})
+    old = {**asdict(CropConfig()), **(saved.get("crops") or {})}  # older metas lack new keys
+    if saved.get("crops") and old != cfg.to_dict()["crops"]:
+        raise BaselineError(f"{paths.features.name} was made with other crop settings")
+    uids, X = load_embeddings(paths.features)
+    manifest = read_manifest(cfg.manifest_path)
+    kept = manifest[manifest["keep"].astype(bool)]
+    meta = _meta_rows(kept)
+    meta.index = meta["image_name"].astype(str) + "#" + meta["coral_id"].astype(int).astype(str)
+    if set(meta.index) != set(uids):
+        raise BaselineError(f"{paths.features.name} does not hold the manifest's kept crops")
+    zs = cfg.zero_shot
+    encoder = encoder or load_encoder(zs.model)
+    text = build_text_features(encoder, zs.label_set, zs.prompt_format, zs.prompt_set)
+    genera = load_genera().genera(zs.label_set)
+    rows = predictions_table(meta.loc[uids], score(X, text, zs.logit_scale), genera)
+    with atomic_path(paths.predictions) as tmp:
+        rows.to_parquet(tmp, index=False)
+    write_meta(
+        paths.predictions,
+        config=cfg,
+        n_rows=len(rows),
+        kind="predictions",
+        columns=list(rows.columns),
+        features_file=paths.features.name,
+        rescored=True,
+    )
+    return rows

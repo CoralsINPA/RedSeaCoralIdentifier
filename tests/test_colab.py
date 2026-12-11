@@ -52,6 +52,24 @@ def test_a_data_root_without_results_all_means_the_wrong_account(tmp_path):
 
 def test_the_checks_pass_for_the_real_layout(data_root):
     check_data_root(data_root)
+    check_data_root(data_root, folder_id="shared", id_of=lambda _: "shared")
+
+
+def test_an_older_copy_at_the_same_path_is_refused(data_root):
+    """2026-12-10: arielle222 had its own January copy at the default path."""
+    with pytest.raises(FileNotFoundError, match="another copy") as err:
+        check_data_root(data_root, folder_id="shared", id_of=lambda _: "old-copy")
+    assert "Add shortcut" in str(err.value)
+
+
+def test_a_shortcut_to_the_shared_folder_passes(tmp_path):
+    """A shortcut resolves to .shortcut-targets-by-id/<id>/..., whatever ID the link itself has."""
+    target = tmp_path / ".shortcut-targets-by-id" / "shared" / "CoralsMasking"
+    (target / "results_all").mkdir(parents=True)
+    link = tmp_path / "MyDrive" / "CoralsMasking"
+    link.parent.mkdir()
+    link.symlink_to(target)
+    check_data_root(link, folder_id="shared", id_of=lambda _: "link-id")
 
 
 # ------------------------------------------------------------------------- command lists

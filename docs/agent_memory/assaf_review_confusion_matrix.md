@@ -8,6 +8,8 @@ Results of Assaf's expert review of 78 crops from the v1 pipeline (20 hard gener
 
 ## Notes (updated 2026-10-11)
 
+- **How the 80 crops were chosen (found 2026-12-07 in `notebooks/legacy/weak_classification.ipynb`).** Both pages come from the 842-crop sample of the 50 densest photos. Page 1: the 2 most confident crops of each predicted genus. Page 2: 40 random crops among those at confidence ≥ 0.5 (`random_state=42`; the threshold as the notebook stands). In the CSV the median legacy confidence is 0.99 and 71% are ≥ 0.85, against 40% ≥ 0.5 over all 16,080 crops. So 34/51 is accuracy on confident crops, not on the dataset; the low-confidence crops (most Pavona, Leptastrea and Favia calls) are almost absent.
+
 - **V2 and its Millepora audit are excluded (2026-10-13).** The V2 pipeline (24 genera) and the Millepora audit made on its predictions are no longer a reference; numbers below that come from them (for example the 58.9% Millepora figure, V2's Pavona share or its soft-coral share) are history, not evidence. The original text is kept as it was. See `docs/agent_memory/sessions/2026-10-13_detach_exploration_remove_v2.md`.
 - **Check against the real file (2026-10-11, Stage A2): not done yet.** The agent could not read `assaf_expert_test_set.csv` (the Drive tool only returns contents inline). The matrix below is now data in the tests (`tests/assaf_matrix.py`): a file shaped like the real one, built from it, goes through `coralid.evaluation` and gives 78 rows, 57 in set, 5 soft corals, 16 unidentifiable, 39 correct and every printed recall and precision. Whether the **real file** equals the matrix is Check D of `notebooks/parity_check.ipynb`, which prints PASS or FAIL for each cell. Add the result here when the user pastes it back.
 

@@ -232,3 +232,12 @@ def test_sam_bbox_excludes_the_last_row_and_column_of_the_mask():
     assert masked_crop_stats(img, sam_bbox, rle, padding_pct=0.05)[1] == 40 * 60
     square = masked_square_crop(img, sam_bbox, rle)
     assert square.shape == (59, 59, 3)  # 39 x 59 content, padded to a square
+
+
+def test_pad_to_square_keeps_the_whole_crop_centred():
+    from coralid.crops import pad_to_square
+
+    crop = np.full((10, 30, 3), 200, np.uint8)
+    out = pad_to_square(crop)
+    assert out.shape == (30, 30, 3)
+    assert (out[10:20] == 200).all() and (out[:10] == 0).all()
