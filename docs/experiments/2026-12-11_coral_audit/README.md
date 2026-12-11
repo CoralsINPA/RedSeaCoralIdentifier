@@ -5,7 +5,7 @@
 - The 92 answers of the DinoVdeau label check were picked at the extremes of DinoVdeau's own score and were used to choose the blur measure, so they cannot set or test a cut-off.
 - Only 12 blurred crops were labelled.
 
-**Status.** Prepared, not run. Waits for `compute_focus.py` (the full blur table). Expert set: not used anywhere here.
+**Status.** Built 2026-12-11 (Colab T4; pool 14,462 crops on 1,602 photos; 45 / 30 / 45 drawn), output on Drive `<reports>/coral_audit_2026-12-11/` (`audit.zip`, `items.parquet`). Review page published as a private claude.ai artifact (slug `71b07f9a-6c3e-46ea-8235-a710018256a3`, db collection `audit`); answers in progress. Expert set: not used anywhere here.
 
 ## Design (fixed before any answer is seen)
 
