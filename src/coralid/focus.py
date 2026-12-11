@@ -14,6 +14,12 @@ Candidates, chosen later from labelled crops (`docs/experiments/2026-12-11_blur_
   variance), so dark or hazy but sharp crops are not penalised; `hf_ratio_224` is the energy
   left after removing a Gaussian blur (sigma 1.5) relative to that variance;
 - `photo_lap`: Laplacian variance of the whole photo at 1024 px (whole-photo focus).
+
+Chosen 2026-12-11 (12 crops a reviewer called blurred vs 77 others, Assaf's 54 hard corals held
+out): `lap_norm_224`, AUC 0.79. At a cost of 2 of 54 hard corals it catches only 3 of 12 blurred
+crops and flags about 12% of crops, more on smooth genera (Millepora, Porites), so it routes
+crops to "unidentifiable" (`route_blurred`) rather than removing them; only the extreme tail
+(below `DROP_BELOW`, about 1% of crops, all heavily out of focus) is dropped.
 """
 
 from __future__ import annotations
@@ -31,6 +37,12 @@ MODEL_SIDE = 224
 PHOTO_SIDE = 1024
 ERODE_FRAC = 0.04  # erosion radius as a share of the crop's long side
 MIN_INNER_PX = 200  # at 224 px; below this the erosion is reduced
+FLAG_BELOW = 0.055  # lap_norm_224 below this: "blurred", answered "unidentifiable"
+DROP_BELOW = 0.016  # lap_norm_224 below this: "drop", removed from the answers
+MIN_INNER_224 = 2000  # interior pixels at 224 px below this: "unknown_small", left as it is
+UNIDENTIFIABLE = "unidentifiable"
+BLUR_OK, BLUR_FLAGGED, BLUR_DROP = "ok", "blurred", "drop"
+BLUR_SMALL, BLUR_UNMEASURED = "unknown_small", "unmeasured"
 CROP_MEASURES = (
     "lap_full",
     "lap_224",
@@ -150,3 +162,55 @@ def focus_table(cfg: Any, image_names: Iterable[str], uids: set[str] | None = No
                 {"uid": uid, **crop_focus(img, ann["bbox"], ann["segmentation"]), "photo_lap": p}
             )
     return pd.DataFrame(rows)
+
+
+def blur_status(
+    lap_norm_224: Any,
+    inner_px_224: Any,
+    flag_below: float = FLAG_BELOW,
+    drop_below: float = DROP_BELOW,
+    min_inner_px: float = MIN_INNER_224,
+) -> np.ndarray:
+    """One status per crop: "ok", "blurred", "drop", "unknown_small" or "unmeasured" (NaN).
+
+    A crop too small to judge (`inner_px_224 < min_inner_px`) is "unknown_small" whatever its
+    value, so a tiny crop is never dropped or routed for blur.
+    """
+    lap = np.asarray(lap_norm_224, dtype=float)
+    inner = np.asarray(inner_px_224, dtype=float)
+    out = np.full(lap.shape, BLUR_OK, dtype=object)
+    out[lap < flag_below] = BLUR_FLAGGED
+    out[lap < drop_below] = BLUR_DROP
+    out[inner < min_inner_px] = BLUR_SMALL
+    out[np.isnan(lap) | np.isnan(inner)] = BLUR_UNMEASURED
+    return out
+
+
+def route_blurred(
+    predictions: pd.DataFrame,
+    focus: pd.DataFrame,
+    flag_below: float = FLAG_BELOW,
+    drop_below: float = DROP_BELOW,
+    min_inner_px: float = MIN_INNER_224,
+) -> pd.DataFrame:
+    """A copy of a predictions table with blur routing applied.
+
+    `focus` is a `focus_table` (`uid`, `lap_norm_224`, `inner_px_224`). Adds `lap_norm_224` and
+    `blur_status`; drops "drop" rows; "blurred" rows answer "unidentifiable" in `group_or_genus`
+    (created from `predicted_genus` if missing). Apply it after any non-coral call (a gate or a
+    head), so a blurred crop is answered "unidentifiable" rather than "not coral": a blurry
+    coral is not evidence of a non-coral. Crops with no focus row are "unmeasured" and unchanged.
+    """
+    out = predictions.copy()
+    uid = out["image_name"].astype(str) + "#" + out["coral_id"].astype(str)
+    f = focus.drop_duplicates("uid").set_index("uid")
+    out["lap_norm_224"] = uid.map(f["lap_norm_224"]).astype(float).to_numpy()
+    inner = uid.map(f["inner_px_224"]).astype(float).to_numpy()
+    out["blur_status"] = blur_status(
+        out["lap_norm_224"], inner, flag_below, drop_below, min_inner_px
+    )
+    if "group_or_genus" not in out.columns:
+        out["group_or_genus"] = out["predicted_genus"]
+    out["group_or_genus"] = out["group_or_genus"].astype(object)
+    out.loc[out["blur_status"] == BLUR_FLAGGED, "group_or_genus"] = UNIDENTIFIABLE
+    return out[out["blur_status"] != BLUR_DROP].reset_index(drop=True)

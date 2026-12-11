@@ -30,7 +30,10 @@ Steps 1-7 of the blur plan:
 - The full 16,080-crop pass (`compute_focus.py`) has not run; the flag rate for the whole run is an estimate.
 - Texture confound (Millepora, Porites): a per-genus or texture-normalised line was not tried (12 positives are too few).
 
+## Step 8 (branch `feat/blur-flag`, off `feat/dinovdeau-head`)
+
+`coralid.focus.blur_status` (ok / blurred / drop / unknown_small / unmeasured) and `route_blurred(predictions, focus)`: drops the tail, answers "unidentifiable" in `group_or_genus` for blurred crops, applied after any non-coral call so a blurred crop is never called "not coral" for its blur. Unit tests on synthetic tables. On the local sample: ok 2,595, blurred 326, drop 29, unknown_small 6 of 2,956. Not yet called from a notebook (needs the full focus table). The old `sharpness >= 80` manifest filter is left as it is.
+
 ## Next
 
-- Route flagged crops to "unidentifiable" in the pipeline (a branch off `feat/dinovdeau-head`), keep a hard filter only for the tail.
 - Run `compute_focus.py` in Colab for the full counts.

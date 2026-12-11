@@ -1,7 +1,15 @@
 import cv2
 import numpy as np
+import pandas as pd
 
-from coralid.focus import crop_focus, inner_mask, photo_focus
+from coralid.focus import (
+    UNIDENTIFIABLE,
+    blur_status,
+    crop_focus,
+    inner_mask,
+    photo_focus,
+    route_blurred,
+)
 from coralid.masks import encode_mask
 
 
@@ -48,3 +56,41 @@ def test_empty_crop_gives_nan():
     img = _photo(None)
     f = crop_focus(img, [500, 500, 10, 10], encode_mask(_disc()))
     assert np.isnan(f["lap_224"])
+
+
+def test_blur_status_order_and_small_crops():
+    lap = [0.5, 0.03, 0.01, 0.01, float("nan")]
+    inner = [5000, 5000, 5000, 500, 5000]
+    assert list(blur_status(lap, inner)) == [
+        "ok",
+        "blurred",
+        "drop",
+        "unknown_small",
+        "unmeasured",
+    ]
+    assert blur_status([0.055], [2000])[0] == "ok"  # both limits are strict
+
+
+def test_route_blurred_answers_unidentifiable_and_drops_the_tail():
+    preds = pd.DataFrame(
+        {
+            "image_name": ["a.jpg"] * 4 + ["b.jpg"],
+            "coral_id": [1, 2, 3, 4, 1],
+            "predicted_genus": ["Acropora", "Porites", "Pavona", "Millepora", "Favia"],
+            "group_or_genus": ["Acropora", "other", "Pavona", "Millepora", "Favia"],
+        }
+    )
+    focus = pd.DataFrame(
+        {
+            "uid": ["a.jpg#1", "a.jpg#2", "a.jpg#3", "a.jpg#4"],
+            "lap_norm_224": [0.4, 0.03, 0.005, 0.03],
+            "inner_px_224": [9000, 9000, 9000, 100],
+        }
+    )
+    out = route_blurred(preds, focus)
+    assert list(out["coral_id"]) == [1, 2, 4, 1]  # a.jpg#3 dropped
+    assert list(out["blur_status"]) == ["ok", "blurred", "unknown_small", "unmeasured"]
+    # a blurred crop is unidentifiable, even where a non-coral call said "other"
+    assert list(out["group_or_genus"]) == ["Acropora", UNIDENTIFIABLE, "Millepora", "Favia"]
+    assert list(out["predicted_genus"]) == ["Acropora", "Porites", "Millepora", "Favia"]
+    assert "group_or_genus" in route_blurred(preds.drop(columns="group_or_genus"), focus)
