@@ -34,6 +34,10 @@ Steps 1-7 of the blur plan:
 
 `coralid.focus.blur_status` (ok / blurred / drop / unknown_small / unmeasured) and `route_blurred(predictions, focus)`: drops the tail, answers "unidentifiable" in `group_or_genus` for blurred crops, applied after any non-coral call so a blurred crop is never called "not coral" for its blur. Unit tests on synthetic tables. On the local sample: ok 2,595, blurred 326, drop 29, unknown_small 6 of 2,956. Not yet called from a notebook (needs the full focus table). The old `sharpness >= 80` manifest filter is left as it is.
 
+## Code review (same day)
+
+The flag line 0.055 was chosen as the highest line costing at most 2 of Assaf's 54 hard corals, i.e. on the expert set, against the project rule. The expert comparison (36 to 34 of 51) is therefore by construction. Kept as a provisional value; to be re-chosen from the ~200-crop review or from the reviewer's labels plus a target flag rate. Fixed in code: `grouped_accuracy` reports `unidentifiable` and `no_answer` apart from `wrong`; `postprocess.answered` keeps set-aside crops out of the genus mix in `02_zero_shot`; `focus._uids` normalises keys. 614 tests pass.
+
 ## Next
 
 - Run `compute_focus.py` in Colab for the full counts.

@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pandas as pd
 
+from coralid.focus import UNIDENTIFIABLE
 from coralid.genera import GeneraConfig, load_genera
 from coralid.zero_shot import META_COLUMNS, predictions_table
 
@@ -53,18 +54,35 @@ def add_group_answer(
     return out
 
 
+def answered(predictions: pd.DataFrame) -> pd.DataFrame:
+    """The rows that give an answer: without those routed to "unidentifiable" (blur routing).
+
+    Use it before comparing a genus mix with the survey, so set-aside crops do not count.
+    """
+    answer = predictions.get("group_or_genus", predictions["predicted_genus"])
+    return predictions[answer != UNIDENTIFIABLE]
+
+
 def grouped_accuracy(joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]) -> dict[str, int]:
-    """Counts over expert rows (`status == "in_set"`): exact genus, right group, wrong."""
+    """Counts over expert rows (`status == "in_set"`).
+
+    `exact_genus`, `right_group`, `unidentifiable` (set aside by blur routing, not a mistake),
+    `no_answer` (no prediction left, e.g. removed by blur routing) and `wrong` (the rest).
+    """
     rows = joined[joined["status"] == "in_set"]
     member_of = {g: name for name, members in groups.items() for g in members}
     answer = rows.get("group_or_genus", rows["predicted_genus"])
     exact = answer == rows["expert_genus"]
     group = (answer != rows["predicted_genus"]) & (rows["expert_genus"].map(member_of) == answer)
+    unidentifiable = answer == UNIDENTIFIABLE
+    no_answer = answer.isna()
     return {
         "n": len(rows),
         "exact_genus": int(exact.sum()),
         "right_group": int(group.sum()),
-        "wrong": int(len(rows) - exact.sum() - group.sum()),
+        "unidentifiable": int(unidentifiable.sum()),
+        "no_answer": int(no_answer.sum()),
+        "wrong": int(len(rows) - (exact | group | unidentifiable | no_answer).sum()),
     }
 
 

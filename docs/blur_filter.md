@@ -28,7 +28,7 @@ Also tried:
 - **DinoVdeau's own `Blurred` class:** 0.51-0.62.
 - **Leave-one-out logistic regressions on 2-3 measures:** 0.75-0.78. None beat `lap_norm_224` alone.
 
-Positives are the 12 crops whose review note says blurred. Negatives are her other 77 answers. Assaf's 54 hard corals were held out of all tuning.
+Positives are the 12 crops whose review note says blurred. Negatives are her other 77 answers. Assaf's 54 hard corals were held out of the choice of measure, but **not** of the cut-off (see below).
 
 ## Why `lap_norm_224`
 
@@ -38,6 +38,8 @@ Positives are the 12 crops whose review note says blurred. Negatives are her oth
 - **It is one number.** No combination did better on 12 positives, so nothing more complex is justified.
 
 ## How the cut-offs were set
+
+> **Correction (code review, 2026-12-11).** The flag line 0.055 was chosen on Assaf's expert set: it is the highest line that costs at most 2 of his 54 hard corals. That breaks the project rule that the expert set is a fixed test, never used to tune. So the expert comparison of this routing (36 to 34 of 51 on the landscape rows) is not a measurement: it follows from how the line was chosen. 0.055 stays in place for now as a provisional value. It should be re-chosen without the expert set, from the planned ~200-crop review (with a "too blurred" answer) or from the reviewer's labels plus a target flag rate on random photos, and only then scored on the expert set.
 
 - **0.055 (flag):** the highest line that costs at most 2 of Assaf's 54 hard corals. It flags P1300554#9 (Pavona, 0.034) and IMG_7067#23 (Millepora, 0.049). It catches 3 of the 12 blurred crops and 6 of the 77 other answers.
 - **0.016 (drop):** about the lowest 1% of crops from 150 random photos. No hard coral and none of the 12 fall below it. The 16 lowest crops were all looked at, and every one is heavily out of focus.
@@ -92,9 +94,10 @@ Even so, the flagged crops of each genus that were looked at mostly do look blur
 - **Only 12 positives,** all from one non-expert reviewer. Every AUC has a wide interval, and "blurred" is her note, not a measured property.
 - **Genus labels here are the model's predictions,** not checked. The texture effect is therefore only roughly measured, and no per-genus line was tried.
 - **The full 16,080-crop pass has not run.** `compute_focus.py`, the Colab cell, is ready. All rates above come from 2,956 local crops (107 labelled photos and 150 random ones), and about 12% unidentifiable for the whole run is an estimate.
-- **The routing waits for the full blur scores.** The old `sharpness >= 80` manifest filter is still in place. The last cell before *Next* in `notebooks/02_zero_shot.ipynb` calls `route_if_measured`. Once `<reports>/focus_measures_2026-12-11/focus.parquet` covers at least 99% of the crops, it adds the variant `merged+groups+blur` to the expert comparison and saves `predictions_blur_routed.parquet` in that run's `label_free_variants` folder. Until then it prints that it skipped, and nothing changes. A check on the local crops: on the 51 landscape expert rows, routing costs exactly the two hard corals named above (36 to 34 of 51).
+- **The routing waits for the full blur scores.** The old `sharpness >= 80` manifest filter is still in place. The last cell before *Next* in `notebooks/02_zero_shot.ipynb` calls `route_if_measured`. Once `<reports>/focus_measures_2026-12-11/focus.parquet` covers at least 99% of the crops, it adds the variant `merged+groups+blur` to the expert comparison and saves `predictions_blur_routed.parquet` in that run's `label_free_variants` folder. Until then it prints that it skipped, and nothing changes. A check on the local crops: on the 51 landscape expert rows, routing sets aside exactly the two hard corals named above (36 to 34 of 51 exact; by construction, see the correction above). Since the review, the comparison table counts those rows as `unidentifiable` (and removed rows as `no_answer`), not as `wrong`, and the genus mix leaves out crops set aside as unidentifiable (`postprocess.answered`).
 
 ## History
 
 - 2026-10-11: masked-crop Laplacian filter (>= 80) taken over from the legacy code.
 - 2026-12-11: the reviewer's notes show that it does not see blur. `coralid.focus`, the measures, the cut-offs and the 1,000-crop check were done the same day, and Arielle approved the cut-offs.
+- 2026-12-11, code review of `feat/blur-flag`: found that the flag line was chosen on the expert set (correction above, line kept as provisional); the expert table now counts set-aside rows apart from wrong ones; the genus mix leaves them out; crop keys are normalised before matching the focus table.

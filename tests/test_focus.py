@@ -112,3 +112,12 @@ def test_route_if_measured_waits_for_the_full_table():
     out, why = route_if_measured(preds, full)
     assert list(out["group_or_genus"]) == [UNIDENTIFIABLE, "B"]
     assert "blurred 1" in why and "ok 1" in why
+
+
+def test_routing_matches_keys_whatever_their_dtype():
+    preds = pd.DataFrame(
+        {"image_name": [" a.jpg"], "coral_id": [3.0], "predicted_genus": ["Porites"]}
+    )
+    focus = pd.DataFrame({"uid": ["a.jpg#3"], "lap_norm_224": [0.03], "inner_px_224": [9000]})
+    out, why = route_if_measured(preds, focus)
+    assert list(out["group_or_genus"]) == [UNIDENTIFIABLE] and "blurred 1" in why

@@ -166,6 +166,16 @@ def focus_table(cfg: Any, image_names: Iterable[str], uids: set[str] | None = No
     return pd.DataFrame(rows)
 
 
+def _uids(df: pd.DataFrame) -> pd.Series:
+    """`image_name#coral_id` with normalised keys (stripped name, int id), as in `focus_table`."""
+    from coralid.predictions import normalize_keys
+
+    keys = normalize_keys(df[["image_name", "coral_id"]])
+    return pd.Series(
+        (keys["image_name"] + "#" + keys["coral_id"].astype(str)).to_numpy(), index=df.index
+    )
+
+
 def blur_status(
     lap_norm_224: Any,
     inner_px_224: Any,
@@ -204,7 +214,7 @@ def route_blurred(
     coral is not evidence of a non-coral. Crops with no focus row are "unmeasured" and unchanged.
     """
     out = predictions.copy()
-    uid = out["image_name"].astype(str) + "#" + out["coral_id"].astype(str)
+    uid = _uids(out)
     f = focus.drop_duplicates("uid").set_index("uid")
     out["lap_norm_224"] = uid.map(f["lap_norm_224"]).astype(float).to_numpy()
     inner = uid.map(f["inner_px_224"]).astype(float).to_numpy()
@@ -236,7 +246,7 @@ def route_if_measured(
     """
     if focus is None or focus.empty:
         return None, f"blur routing skipped: no focus table at <reports>/{FOCUS_TABLE}"
-    uid = predictions["image_name"].astype(str) + "#" + predictions["coral_id"].astype(str)
+    uid = _uids(predictions)
     covered = float(uid.isin(set(focus["uid"])).mean()) if len(uid) else 0.0
     if covered < min_coverage:
         return None, f"blur routing skipped: the focus table covers {covered:.1%} of the crops"

@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from coralid.postprocess import add_group_answer, grouped_accuracy, merge_genera
+from coralid.postprocess import add_group_answer, answered, grouped_accuracy, merge_genera
 from coralid.zero_shot import predictions_table
 
 GENERA = ["Favia", "Dipsastraea", "Favites", "Acropora"]
@@ -28,7 +28,36 @@ def test_group_is_answered_only_when_the_lead_inside_the_group_is_small():
     assert list(out["group_or_genus"]) == ["massive", "Dipsastraea", "Acropora"]
     joined = out.assign(status="in_set", expert_genus=["Favites", "Favites", "Acropora"])
     counts = grouped_accuracy(joined, {"massive": ["Dipsastraea", "Favites"]})
-    assert counts == {"n": 3, "exact_genus": 1, "right_group": 1, "wrong": 1}
+    assert counts == {
+        "n": 3,
+        "exact_genus": 1,
+        "right_group": 1,
+        "unidentifiable": 0,
+        "no_answer": 0,
+        "wrong": 1,
+    }
+
+
+def test_grouped_accuracy_counts_set_aside_rows_apart_from_wrong():
+    joined = pd.DataFrame(
+        {
+            "status": ["in_set"] * 4,
+            "expert_genus": ["Acropora", "Porites", "Pavona", "Favites"],
+            "predicted_genus": ["Acropora", "Porites", None, "Pavona"],
+            "group_or_genus": ["Acropora", "unidentifiable", None, "Pavona"],
+        }
+    )
+    counts = grouped_accuracy(joined, {})
+    assert counts == {
+        "n": 4,
+        "exact_genus": 1,
+        "right_group": 0,
+        "unidentifiable": 1,
+        "no_answer": 1,
+        "wrong": 1,
+    }
+    preds = joined.drop(columns=["status", "expert_genus"])
+    assert list(answered(preds)["predicted_genus"].fillna("-")) == ["Acropora", "-", "Pavona"]
 
 
 def test_survey_counts_merge_the_same_way(tmp_path):
