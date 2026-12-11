@@ -16,6 +16,16 @@ Branch `feat/dinovdeau-head`. Colab (arielle222, T4), scratch cell; scores saved
 
 Mean class scores (blurred): Dead_coral 0.45 substrate vs 0.25 other clusters, Algae_assembly 0.39 vs 0.18, Algae_limestone 0.31 vs 0.17, Rock 0.27 vs 0.15; Sand and Rubble barely fire (Rubble 0.03). Cluster 8 reads as dead coral and algae-covered rock, and so does a good part of the other clusters.
 
-**Decision.** Fails clearly: an AUC near 0.7 cannot give 80% of substrate at 5% of the other clusters. Full run not done. Cluster purity is itself unchecked, so part of the weakness may be the stand-in, not the head.
+**First reading (superseded below).** Against the cluster stand-ins it fails clearly: at the cut-off that flags 5% of the other clusters it catches 3-13% of cluster 8 (AUC 0.65-0.72; bootstrap 95% intervals about ±0.06). But the stand-ins are unverified: the head calls many coral-cluster crops dead coral or algae-covered rock, which may be true.
+
+**Step 1b, real labels: the expert set** (`reports/dinovdeau_head_expert_2026-12-11/`). Cut-offs from the sample (5% and 10% of the other clusters flagged), not tuned here:
+
+| Crop | Hard corals flagged (of 54) at 5% / 10% | Soft corals (5) and unidentifiable (16) flagged at 5% / 10% | AUC, soft + unidentifiable vs hard corals | Median margin: hard / soft / unidentifiable |
+|---|---|---|---|---|
+| masked on black | 1 / 1 | 4 / 6 | 0.84 | -0.04 / 0.42 / 0.64 |
+| bounding box | 0 / 1 | 0 / 0 | 0.64 | -0.11 / 0.08 / 0.08 |
+| blurred surroundings | 1 / 3 | 4 / 5 | 0.70 | 0.02 / 0.05 / 0.44 |
+
+**Decision.** Not eliminated. On real labels the head keeps confirmed hard corals (1 of 54 flagged, within the bar) and separates the expert set's non-target crops from its hard corals with AUC 0.84 on the masked crop, the same crop format that looked worst against the clusters. So the clusters are a poor yardstick, and the cluster result says little about the head. Limits: 21 non-target rows (wide interval, about ±0.1); "unidentifiable" is not the same as non-coral; the expert set holds confident crops and almost no substrate, so how much substrate the head catches is still unmeasured.
 
 **What would settle it.** A coral / not-coral audit of about 200 crops (no genus expertise needed), stratified by the head's margin and the clusters; Arielle chose not to plan around it for now. Without labels, the remaining route (a classifier on DINO features trained on cluster cores) would be judged against the same clusters it learned from.
