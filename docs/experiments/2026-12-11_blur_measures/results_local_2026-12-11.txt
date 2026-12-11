@@ -1,0 +1,88 @@
+crops: 2956 (1534 labelled photos, 1422 random)
+tuning: 12 blurred vs 77 others; held-out hard corals 54
+
+AUC, blurred vs other answers
+                          measure   auc  lo95  hi95
+                  lap_norm_224_sz 0.801 0.674 0.913
+                     lap_norm_224 0.792 0.649 0.911
+                  hf_ratio_224_sz 0.779 0.633 0.909
+                     hf_ratio_224 0.765 0.609 0.910
+                       lap_224_sz 0.755 0.623 0.884
+                          lap_224 0.739 0.603 0.871
+                 rel_lap_norm_224 0.695 0.517 0.864
+                 rel_hf_ratio_224 0.690 0.511 0.861
+                    tenengrad_224 0.684 0.527 0.840
+                rel_tenengrad_224 0.677 0.483 0.853
+                         lap_full 0.677 0.529 0.819
+                      ratio_photo 0.649 0.460 0.830
+                        photo_lap 0.648 0.470 0.813
+                      rel_lap_224 0.646 0.464 0.820
+      head_blurred_blurred (n=89) 0.617 0.451 0.771
+head_blurred_masked_square (n=89) 0.544 0.378 0.707
+                     contrast_224 0.542 0.359 0.724
+         head_blurred_bbox (n=89) 0.514 0.311 0.716
+                        sharpness 0.453 0.281 0.637
+
+size: AUC of small area alone 0.68 | inner px alone 0.564
+lap_norm_224 vs inner px, Spearman -0.256
+inner_px_224
+(729.999, 11591.0]    0.418
+(11591.0, 15409.0]    0.287
+(15409.0, 18998.0]    0.230
+(18998.0, 23001.0]    0.190
+(23001.0, 38932.0]    0.177
+within small half: 8 blurred, AUC 0.791
+within big half: 4 blurred, AUC 0.863
+inner px < 2000: 6 of 2956; smallest blurred 9096
+
+lap_norm_224 by predicted genus (n >= 30)
+                   n  median  flagged
+predicted_genus                      
+Millepora        182   0.106    0.242
+Echinopora       213   0.160    0.164
+Favites           99   0.169    0.172
+Pocillopora       52   0.172    0.173
+Porites          194   0.177    0.211
+Lobophyllia       37   0.194    0.162
+Pavona           415   0.211    0.137
+Montipora        188   0.240    0.112
+Leptastrea       184   0.240    0.092
+Stylophora       251   0.241    0.116
+Seriatopora       70   0.253    0.129
+Hydnophora        92   0.266    0.109
+Goniastrea        50   0.294    0.040
+Acanthastrea      60   0.319    0.067
+Platygyra        168   0.377    0.077
+Favia            235   0.429    0.077
+Acropora         405   0.436    0.047
+LOO logistic ['lap_norm_224', 'photo_lap'] 0.777
+LOO logistic ['lap_norm_224', 'hf_ratio_224'] 0.745
+LOO logistic ['lap_norm_224', 'inner_px_224'] 0.756
+LOO logistic ['lap_norm_224', 'photo_lap', 'inner_px_224'] 0.773
+LOO logistic ['lap_norm_224', 'rel_lap_norm_224'] 0.75
+
+lowest hard corals:
+                  uid  lap_norm_224 predicted_genus
+1355   P1300554.JPG#9      0.033674          Pavona
+574   IMG_7067.JPG#23      0.048513       Millepora
+110    IMG_4163.JPG#7      0.055165     Dipsastraea
+586   IMG_7067.JPG#42      0.082834       Millepora
+
+at the cut-off that flags 2 of 54 hard corals
+         measure blur recall others flagged random crops flagged
+    lap_norm_224        3/12           6/77                12.3%
+ lap_norm_224_sz        3/12           5/77                10.8%
+    hf_ratio_224        5/12           5/77                13.3%
+ hf_ratio_224_sz        4/12           4/77                11.8%
+         lap_224        3/12           4/77                10.1%
+   tenengrad_224        2/12           1/77                 3.4%
+        lap_full        2/12          10/77                14.1%
+rel_lap_norm_224        4/12           4/77                12.9%
+     ratio_photo        2/12           5/77                 4.1%
+       photo_lap        4/12          11/77                16.2%
+       sharpness        1/12           2/77                 2.7%
+lap_norm_224 < 0.016: hard 0/54, blurred 0/12, others 1/77, random 1.1%
+lap_norm_224 < 0.055: hard 2/54, blurred 3/12, others 6/77, random 12.2%
+lap_norm_224 < 0.08: hard 3/54, blurred 5/12, others 6/77, random 18.9%
+lap_norm_224 < 0.1: hard 8/54, blurred 5/12, others 9/77, random 23.3%
+random-crop quantiles {0.005: 0.0129, 0.01: 0.0161, 0.02: 0.0226, 0.05: 0.0317, 0.1: 0.0483}

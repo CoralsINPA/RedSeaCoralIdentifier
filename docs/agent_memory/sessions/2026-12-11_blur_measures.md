@@ -1,0 +1,36 @@
+# 2026-12-11: blur measures against the crops a reviewer called blurred
+
+Branch `feat/dinovdeau-head`. Run off Colab (Colab was not reachable this time) on photos and mask JSONs copied from Drive; code and printed output in `docs/experiments/2026-12-11_blur_measures/`.
+
+## What was done
+
+Steps 1-7 of the blur plan:
+1. `coralid.focus` measures (read inside the eroded mask on the unmasked photo) for 1,534 kept crops of the 107 labelled photos and 1,422 of 150 random photos (seed 20261211), plus crop-to-photo and relative-to-photo ratios.
+2. Checked against crop size and predicted genus; set a minimum interior of 2,000 px at 224.
+3. Ranked by AUC with bootstrap intervals: the reviewer's 12 blur-noted answers against her other 77; Assaf's 54 hard corals held out.
+4. Leave-one-out logistic regression on 2-3 measures: no gain, so one measure.
+5. Cut-off set so that at most 2 of the 54 hard corals are flagged.
+6. Audit grid of the 40 crops nearest the cut-off (list in `audit_grid_2026-12-11.csv`; the picture is not in the repo).
+
+## Verified
+
+- `lap_norm_224` AUC 0.79 (0.65-0.91), size-adjusted 0.80; `hf_ratio_224` 0.77; pipeline `sharpness` 0.45; DinoVdeau `Blurred` class 0.51-0.62 (`results_local_2026-12-11.txt`).
+- Cut 0.055: hard corals 2/54, blurred 3/12, other answers 6/77, random crops 12.2%.
+- Tail 0.016: hard 0/54, blurred 0/12, others 1/77, random 1.1%; the 16 lowest crops all look heavily out of focus (viewed).
+- Genus: flagged at 0.055, Millepora 24%, Porites 21% vs Acropora 5%, Goniastrea 4%.
+- Size alone: AUC 0.68 (area); within size halves the measure still separates (0.79 / 0.86).
+
+## Conclusions
+
+- `lap_norm_224` is the measure; it ranks blur well but cannot filter at a low hard-coral cost. Use it to **flag** (route to "unidentifiable") at 0.055 and hard-drop only the tail below 0.016.
+- The 12 "blurred" answers are one non-expert's notes; Assaf's other unidentifiable rows are not blur.
+
+## Open questions
+
+- The full 16,080-crop pass (`compute_focus.py`) has not run; the flag rate for the whole run is an estimate.
+- Texture confound (Millepora, Porites): a per-genus or texture-normalised line was not tried (12 positives are too few).
+
+## Next
+
+- Route flagged crops to "unidentifiable" in the pipeline (a branch off `feat/dinovdeau-head`), keep a hard filter only for the tail.
+- Run `compute_focus.py` in Colab for the full counts.

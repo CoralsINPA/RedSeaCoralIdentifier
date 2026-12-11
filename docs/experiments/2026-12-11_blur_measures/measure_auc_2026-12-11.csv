@@ -1,0 +1,20 @@
+measure,auc,lo95,hi95
+lap_norm_224_sz,0.801,0.674,0.913
+lap_norm_224,0.792,0.649,0.911
+hf_ratio_224_sz,0.779,0.633,0.909
+hf_ratio_224,0.765,0.609,0.910
+lap_224_sz,0.755,0.623,0.884
+lap_224,0.739,0.603,0.871
+rel_lap_norm_224,0.695,0.517,0.864
+rel_hf_ratio_224,0.690,0.511,0.861
+tenengrad_224,0.684,0.527,0.840
+rel_tenengrad_224,0.677,0.483,0.853
+lap_full,0.677,0.529,0.819
+ratio_photo,0.649,0.460,0.830
+photo_lap,0.648,0.470,0.813
+rel_lap_224,0.646,0.464,0.820
+head_blurred_blurred (n=89),0.617,0.451,0.771
+head_blurred_masked_square (n=89),0.544,0.378,0.707
+contrast_224,0.542,0.359,0.724
+head_blurred_bbox (n=89),0.514,0.311,0.716
+sharpness,0.453,0.281,0.637
