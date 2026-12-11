@@ -60,6 +60,8 @@ Genus-level coral identification for Red Sea reef photos: segment corals (CoralS
 
 Algorithm ideas (evidence, cost and priority for each) are collected in `docs/algorithm_ideas.md`. Start algorithm planning there.
 
+**Every attempt, successful or failed, is listed in `docs/attempts_log.md`** (result, status, code, details). Check it before trying anything, and add an entry for each new attempt. Code of one-off Colab cells goes verbatim into `docs/experiments/<date>_<topic>/` with a README (`docs/experiments/README.md`); never leave an attempt documented only in chat or in a Colab cell.
+
 ## Not in the repo
 Images, mask JSONs, embeddings, label CSVs, the CoralSCOP checkpoint, `ground_truth_genus_counts.csv` and the expert test set live in a shared Google Drive. Use the Google Drive MCP tools if connected (search by `parentId`), otherwise ask the user for any file you need.
 

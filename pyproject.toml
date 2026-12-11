@@ -74,7 +74,8 @@ src = ["src", "."]
 # The legacy notebooks are frozen reference evidence (Colab magics, copy-pasted cells).
 # The parity notebook holds one cell copied verbatim from a legacy notebook; formatting or
 # linting it would change the legacy text, so the whole notebook is left alone.
-extend-exclude = ["notebooks/legacy", "notebooks/parity_check.ipynb", "third_party"]
+# docs/experiments holds verbatim Colab scratch cells (they use names from earlier cells).
+extend-exclude = ["notebooks/legacy", "notebooks/parity_check.ipynb", "third_party", "docs/experiments"]
 force-exclude = true  # pre-commit passes file names; the excludes above must still apply
 
 [tool.ruff.lint]
