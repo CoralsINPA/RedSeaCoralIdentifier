@@ -2,6 +2,8 @@
 
 **Question.** The pipeline's blur filter (masked-crop Laplacian variance >= 80, `sharpness`) does not see the crops a reviewer called blurred (AUC 0.44, see `../2026-12-11_dinovdeau_label_check/`). Which measure does, where should it cut, and what does the cut cost?
 
+**Decision record:** `docs/blur_filter.md` (cut-offs approved 2026-12-11).
+
 **Status.** Steps 1-7 of the plan done on two local samples (below). The full pass over all 16,080 kept crops (`compute_focus.py`, a Colab cell) has not run yet; the numbers for the whole run are estimates from the 150 random photos.
 
 ## Code
@@ -12,6 +14,7 @@
 | `compute_focus.py` | Colab cell: all kept crops, in parts of 100 photos (not run yet) |
 | `compute_local.py` | the same measures off Colab, on photos copied from Drive |
 | `analyse_local.py` | steps 1-5: AUCs, size and genus checks, logistic regression, cut-offs; prints `results_local_2026-12-11.txt`, writes `measure_auc_2026-12-11.csv` |
+| `sample_1000.py` | the 1,000-crop check by outcome and genus; counts in `sample1000_counts.csv` |
 | `audit_grid.py` | step 6: the 40 crops nearest the cut-off; `audit_grid_2026-12-11.csv` lists them (the picture itself stays on Drive / with the reviewer, not in the public repo) |
 
 ## Data
