@@ -7,6 +7,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 1. **Current understanding** (below): the short version, updated every session. **`docs/attempts_log.md`** lists every attempt (successful or failed) with its status and code; read it before trying something.
 2. `sessions/`, newest first: what each session did, verified and concluded.
    - `sessions/2026-12-07_label_free_round1.md`: Favia merge, look-alike groups, square-padded crops, rescore; how the expert crops were chosen.
+   - `sessions/2026-12-11_coral_audit.md`: the 120-crop audit (model-drafted, checked answers), the DinoVdeau line 0.58, the blur line rejected.
    - `sessions/2026-12-11_dinovdeau_head.md`: DinoVdeau's head as a non-coral filter: weak against the clusters, AUC 0.84 on the expert set's real labels; a reviewer's visual check (92 answers) gives margin AUC 0.80-0.87, mostly dead coral and clams, weak on blurred corals; the blur measure misses blur.
    - `sessions/2026-12-11_label_free_round3.md`: WoRMS prompts no gain; distractor gate rejected (catches giant clams only); Al-Wajh withdrawn.
    - `sessions/2026-12-10_square_pad_result.md`: square padding rejected (26/45 vs 31/45 on the expert rows it reached); running Colab from another Google account.
@@ -36,7 +37,7 @@ The snapshots were imported from the claude.ai project memory on 2026-10-11.
 - Label-free rounds: Favia merge + look-alike groups adopted (expert landscape 34 to 36/51, on main); square padding, WoRMS prompts and the distractor gate rejected; Al-Wajh blocked.
 - Non-coral: DinoVdeau's own head (branch `feat/dinovdeau-head`) separates non-corals, mostly dead coral and giant clams (AUC 0.80-0.87 on reviewed crops, 0.84 on the expert set); its cut-off must come from labels. The October clusters are a poor yardstick.
 - Blur: the old filter does not see blur; `lap_norm_224` (AUC 0.79) measured on all 16,080 crops; routing to "unidentifiable" (branch `feat/blur-flag`) flags 10.7%, leaves the genus mix unchanged; its line 0.055 was chosen on the expert set by mistake and is provisional.
-- In flight: a blind 120-crop coral audit to set both lines without the expert set (`docs/experiments/2026-12-11_coral_audit/`).
+- Coral audit done (120 random crops; answers model-drafted, checked by the lead; `docs/experiments/2026-12-11_coral_audit/`): DinoVdeau non-coral line margin > 0.58 (expert set: 1 of 54 hard corals, 9 of 16 unidentifiable), not wired in yet. The audit's blur line (0.083) is unstable and costs 4 correct expert answers, so it is not adopted; 0.055 stays provisional. Next: a blur classifier on BioCLIP embeddings trained on the audit's 54 too-blurred answers.
 - Largest open error: Pavona over-prediction (about 12% of crops vs 0.4% in the survey).
 
 **October state (2026-10-13), still valid unless the December block above says otherwise:**

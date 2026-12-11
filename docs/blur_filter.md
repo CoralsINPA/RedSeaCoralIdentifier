@@ -117,8 +117,15 @@ Expert landscape rows (51 in-set), computed off Colab with the notebook's code o
 
 The two set aside are P1300554#9 (Pavona) and IMG_7067#23 (Millepora), as expected (by construction, see the correction above). No row became wrong. Genus mix against the survey (unidentifiable crops left out): Pavona 12.9% to 12.4% (survey 0.4%), Millepora 5.9% to 4.8% (6.1%), Porites 6.9% to 6.3% (3.9%), Dipsastraea 13.6% to 14.4% (11.2%), Acropora 13.8% to 14.8% (13.5%); summed absolute gap 59.8 to 61.4 points. Blur routing does not fix the genus mix; the Pavona over-prediction is a separate problem. Of Assaf's 16 unidentifiable rows, 4 are routed to unidentifiable (3 landscape, 1 portrait): most of his unidentifiable crops are not low on this measure. The "not coral" override could not be checked: no non-coral call is in the pipeline yet.
 
+## Coral audit (2026-12-11): the line re-chosen without the expert set
+
+The 120-crop audit (`docs/experiments/2026-12-11_coral_audit/`, Results) set the line by its rule fixed in advance: the loosest line flagging at most 5% (weighted) of crops answered *sharp*. That gives **0.083**. It is unstable: only 11 crops were answered sharp, and the bootstrap 90% interval is 0.051-0.242. On random crops `lap_norm_224` scores AUC 0.685 for "too blurred to name the genus" (54 of 120 answers; 31.5% of the run, weighted).
+
+Scored once on the expert landscape rows, 0.083 gives 32 exact + 4 unidentifiable + 15 wrong (0.055: 34 + 2 + 15; none: 36 + 0 + 15). All four set aside had been right. **Not adopted.** 0.055 stays the provisional value in `coralid.focus`. Next is a blur classifier on the stored BioCLIP embeddings, trained on the audit's 54 too-blurred answers and cross-validated by photo.
+
 ## History
 
 - 2026-10-11: masked-crop Laplacian filter (>= 80) taken over from the legacy code.
 - 2026-12-11: the reviewer's notes show that it does not see blur. `coralid.focus`, the measures, the cut-offs and the 1,000-crop check were done the same day, and Arielle approved the cut-offs.
 - 2026-12-11, code review of `feat/blur-flag`: found that the flag line was chosen on the expert set (correction above, line kept as provisional); the expert table now counts set-aside rows apart from wrong ones; the genus mix leaves them out; crop keys are normalised before matching the focus table.
+- 2026-12-11, coral audit: the rule gave 0.083, which is unstable and costs 4 correct expert answers; not adopted, 0.055 stays provisional (section above).

@@ -5,7 +5,7 @@
 - The 92 answers of the DinoVdeau label check were picked at the extremes of DinoVdeau's own score and were used to choose the blur measure, so they cannot set or test a cut-off.
 - Only 12 blurred crops were labelled.
 
-**Status.** Built 2026-12-11 (Colab T4; pool 14,462 crops on 1,602 photos; 45 / 30 / 45 drawn), output on Drive `<reports>/coral_audit_2026-12-11/` (`audit.zip`, `items.parquet`). Review page published as a private claude.ai artifact (slug `71b07f9a-6c3e-46ea-8235-a710018256a3`, db collection `audit`); answers in progress. Expert set: not used anywhere here.
+**Status.** Built 2026-12-11 (Colab T4; pool 14,462 crops on 1,602 photos; 45 / 30 / 45 drawn), output on Drive `<reports>/coral_audit_2026-12-11/` (`audit.zip`, `items.parquet`). Review page published as a private claude.ai artifact (slug `71b07f9a-6c3e-46ea-8235-a710018256a3`, db collection `audit`); all 120 answered (model-drafted, checked by the reviewer, see below); both lines set and scored once on the expert set (Results).
 
 ## Change: model-drafted answers, checked by the reviewer (2026-12-11)
 
@@ -16,6 +16,34 @@ After 1 of 120 answers, the reviewer chose to have a model draft the answers and
 - **On the page:** the 119 crops the reviewer had not answered were written into the `audit` collection with the draft pre-selected, `src: "claude_draft"`, and the draft kept in `what_draft`, `sharp_draft`, `conf_draft`, `note_draft`; the page note starts with `[draft]` (`[draft, LOW]` for low confidence). The reviewer's own answer (`IMG_6961.JPG#12`) was not touched; the draft for it agreed on both questions.
 - **Checked vs not:** the page adds a timestamp `t` on every tap, and drafts have none. The reviewer taps the right answer on every crop (even when the draft is right); a crop without `t` is unchecked and is reported separately.
 - **What this costs:** the answers are no longer blind; a checker anchors on the draft. The analysis reports the reviewer's agreement with the drafts (both questions) and how many answers she changed, and both cut-offs are stated as resting on "model-drafted, human-checked" labels. The drafts' sharpness calls look strict (only 12 of 120 `sharp`); the blur rule uses crops answered `sharp`, so the reviewer's sharpness answers matter most.
+
+## Results (2026-12-11)
+
+**Answers** (`answers.csv`): the reviewer tapped 16 crops (her own first answer + 15 drafts) and approved the other 104 drafts as they stood. Against the drafts she changed 5 `what` answers (hard to dead, clam to unsure, soft to dead, soft to hard, unsure to hard) and 5 `sharp` answers (3 towards less blurred, 2 towards more). Totals: hard 54, unsure 28, other 23, dead 11, soft 3, clam 1; sharp 11, a bit soft 55, too blurred 54.
+
+**Whole run (weighted by stratum):** hard coral 46%, other 23%, unsure 15%, dead coral 13%, clam 1.7%, soft coral 0.8%; too blurred to name the genus 31.5%. By stratum, too blurred: 26 of 45 below 0.055, 17 of 30 in 0.055-0.09, 11 of 45 at 0.09 or more.
+
+**Blur line, by the rule** (`summarize_audit.py`): `lap_norm_224` AUC 0.685 for too blurred vs the rest. The loosest line flagging at most 5% (weighted) of *sharp* crops is **0.083**. It flags 18.6% of all crops and catches 33% (weighted) of the too-blurred ones. It is not stable: only 11 crops were answered sharp, and the line is set by the 3 of them below 0.09 (0.051, 0.082, 0.083), because the high stratum's weight (253 per crop) dominates the 5% budget. Bootstrap within strata (2,000 draws): 90% interval 0.051-0.242.
+- Sensitivity, *not* the rule: with sharp + "a bit soft, still usable" as the crops to keep, the line would be 0.045 (flags 8.7%, catches 17%). The old 0.055 flags 11.9% and catches 22%.
+
+**DinoVdeau line, by the rule:** on crops not too blurred, margin AUC 0.824 for non-coral (dead, clam, other) vs coral (hard, soft). The loosest line with at most 5% (weighted) of corals above it is **0.58**. It catches 22% of non-corals (weighted; dead coral 14%). Bootstrap 90% interval 0.41-0.58.
+
+**Expert set, scored once after both lines were fixed** (`score_expert.py`; the 0.055 row re-checks the recorded result):
+
+| Landscape rows in set (51) | Exact | Unidentifiable | Wrong |
+|---|---|---|---|
+| merged+groups | 36 | 0 | 15 |
+| + blur < 0.055 (provisional) | 34 | 2 | 15 |
+| + blur < 0.083 (audit rule) | 32 | 4 | 15 |
+
+The four rows set aside at 0.083 were all right before: IMG_4163#7 (Dipsastraea), IMG_7067#23 and #42 (Millepora), P1300554#9 (Pavona). Over all 77 rows the blur line flags 5 of Assaf's 16 unidentifiable rows (0.055: 4).
+
+DinoVdeau margin > 0.58 on all 77 rows (masked crop): 1 of 54 hard corals (IMG_7067#23, Millepora, which blur also flags, so it would be answered unidentifiable), 9 of 16 unidentifiable, 2 of 5 soft corals.
+
+**Conclusions.**
+- The DinoVdeau line 0.58 is usable as a non-coral call: on the expert set it costs no hard coral that blur doesn't already set aside, and it catches over half of Assaf's unidentifiable crops. Adopting it (wiring it into the pipeline, blur overriding it) is the lead's decision.
+- The blur line from this audit is not recommended. The rule produced an unstable line that costs 4 correct answers on the expert set for 1 more unidentifiable caught. `lap_norm_224` is too weak a measure (AUC 0.685 on random crops). 0.055 stays provisional, since it was chosen on the expert set. Next: the blur classifier on stored BioCLIP embeddings (handoff step 2), which now has 54 too-blurred answers to train on instead of 12.
+- **Limits:** labels are model-drafted and checked by one non-expert reviewer, and 104 of 120 were approved without a tap. The blur rule's use of "sharp" alone as the crops to keep left only 11 of them.
 
 ## Design (fixed before any answer is seen)
 
@@ -38,6 +66,8 @@ After 1 of 120 answers, the reviewer chose to have a model draft the answers and
 | `summarize_audit.py` | the analysis and the two cut-offs, by the rules above |
 | `draft_rubric.md` | the instructions the drafting subagents followed (images only) |
 | `draft_answers.csv` | the 120 model drafts (`uid, what_draft, sharp_draft, conf_draft, note_draft`) |
+| `answers.csv` | the final answers (`uid, what, sharp, checked` = `tapped` or `approved_as_is`), read from the page's `audit` collection |
+| `score_expert.py` | scores the two lines once on the expert set (Drive files listed in its header) |
 
 ## How to run
 
