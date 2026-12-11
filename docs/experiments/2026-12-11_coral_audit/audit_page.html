@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coral audit: what is it, and is it sharp?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Blind review sheet: crops large, two one-click questions, nothing from any model shown.
+   Loads items.json and img/<key>_m.jpg, img/<key>_c.jpg from beside the page. */
+:root{color-scheme:light dark;--bg:light-dark(#f3eee4,#0e1719);--card:light-dark(#fffdf8,#162225);--ink:light-dark(#17262a,#e7efee);--mute:light-dark(#5b6b6e,#94a6a8);--line:light-dark(#ddd4c4,#26373a);--teal:#127475;--acc:#e4572e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;margin:0;font-size:clamp(28px,4vw,44px)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+button{font:inherit;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{padding:28px max(5vw,16px) 10px;max-width:1240px;margin:auto}
+.top p{max-width:72ch;color:var(--mute);margin:10px 0 0}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.count{font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{flex:1 1 220px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--teal);width:0}
+.seg{display:flex;gap:6px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#status{font-size:13px;color:var(--mute)}
+.grid{max-width:1240px;margin:auto;padding:18px max(5vw,16px) 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card.done{border-color:var(--teal)}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pics figure{margin:0}.pics img{width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px;display:block;cursor:zoom-in}
+.pics figcaption{font-size:13px;color:var(--mute)}
+.q{font-size:14px;font-weight:600;margin-top:2px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}.opts button{flex:1 1 auto}
+.opts button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.note{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.id{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+dialog{border:none;padding:0;background:#000;max-width:96vw;max-height:96vh}dialog img{max-width:96vw;max-height:96vh;display:block}
+dialog::backdrop{background:rgb(0 0 0/.8)}
+</style></head><body>
+<header class="top">
+<h1>What is it, and is it sharp?</h1>
+<p>Crops drawn at random from photos you have not reviewed before. Left: the crop as the models see it (mask on black). Right: the same spot with its surroundings. Tap a picture to enlarge it. Nothing from any model is shown. Two taps per crop; the note is optional. Answers save as you go.</p>
+</header>
+<div class="bar"><div class="in">
+<span class="count" id="count">Loading…</span>
+<div class="meter" aria-hidden="true"><i id="fill"></i></div>
+<div class="seg" role="group" aria-label="Show">
+<button data-f="all" aria-pressed="true">All</button><button data-f="open" aria-pressed="false">Unanswered</button><button data-f="done" aria-pressed="false">Answered</button>
+</div>
+<button id="copy">Copy results</button>
+<span id="status">Connecting…</span>
+</div></div>
+<main class="grid" id="grid"></main>
+<dialog id="zoom"><img alt=""></dialog>
+<script>
+{
+const WHAT = [["hard","Hard coral"],["soft","Soft coral"],["dead","Dead coral"],["clam","Giant clam"],["other","Other (rock, sand, sponge…)"],["unsure","Can't tell"]];
+const SHARP = [["sharp","Sharp"],["soft","A bit soft, still usable"],["blurred","Too blurred to name"]];
+const LS = "coral-audit-v1";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let ITEMS = [], ans = {}, db = null, filter = "all";
+try { ans = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) {}
+const grid = document.getElementById("grid");
+const done = k => !!(ans[k] && ans[k].what && ans[k].sharp);
+const opts = (q, list, cur) => '<div class="opts" role="group">' + list.map(([v, t]) => '<button data-q="' + q + '" data-v="' + v + '" aria-pressed="' + (cur === v) + '">' + esc(t) + '</button>').join("") + '</div>';
+function card(it, i) {
+  const a = ans[it.key] || {};
+  return '<article class="card' + (done(it.key) ? " done" : "") + '" data-key="' + esc(it.key) + '">' +
+    '<div class="pics"><figure><img loading="lazy" src="img/' + esc(it.key) + '_m.jpg" alt="Crop ' + (i + 1) + ', masked"><figcaption>As the model sees it</figcaption></figure>' +
+    '<figure><img loading="lazy" src="img/' + esc(it.key) + '_c.jpg" alt="Crop ' + (i + 1) + ', with surroundings"><figcaption>With surroundings</figcaption></figure></div>' +
+    '<div class="q">What is the masked part?</div>' + opts("what", WHAT, a.what) +
+    '<div class="q">Sharp enough to name the genus?</div>' + opts("sharp", SHARP, a.sharp) +
+    '<input class="note" placeholder="Note (optional)" value="' + esc(a.note || "") + '">' +
+    '<div class="id">#' + (i + 1) + '</div></article>';
+}
+function render() {
+  grid.innerHTML = ITEMS.map((it, i) => [it, i]).filter(([it]) => filter === "all" || (filter === "done") === done(it.key)).map(([it, i]) => card(it, i)).join("");
+  tally();
+}
+function tally() {
+  const n = ITEMS.filter(it => done(it.key)).length;
+  document.getElementById("count").textContent = n + " of " + ITEMS.length + " answered";
+  document.getElementById("fill").style.width = (ITEMS.length ? 100 * n / ITEMS.length : 0) + "%";
+}
+function setStatus(t) { document.getElementById("status").textContent = t; }
+async function save(key) {
+  const a = { ...(ans[key] || {}), t: new Date().toISOString() }; ans[key] = a;
+  try { localStorage.setItem(LS, JSON.stringify(ans)); } catch (e) {}
+  if (db) { try { const it = ITEMS.find(x => x.key === key); await db.doc("audit/" + key).set({ ...a, uid: it.uid }); setStatus("Saved"); } catch (e) { setStatus("Saved in this browser only"); } }
+}
+grid.addEventListener("click", e => {
+  const img = e.target.closest(".pics img");
+  if (img) { const d = document.getElementById("zoom"); d.querySelector("img").src = img.src; d.querySelector("img").alt = img.alt; d.showModal(); return; }
+  const b = e.target.closest("button[data-q]"); if (!b) return;
+  const el = b.closest(".card"), key = el.dataset.key;
+  ans[key] = { ...(ans[key] || {}), [b.dataset.q]: b.dataset.v };
+  b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  el.classList.toggle("done", done(key)); tally(); save(key);
+});
+grid.addEventListener("change", e => {
+  if (!e.target.matches("input.note")) return;
+  const key = e.target.closest(".card").dataset.key;
+  ans[key] = { ...(ans[key] || {}), note: e.target.value }; save(key);
+});
+document.getElementById("zoom").addEventListener("click", e => e.currentTarget.close());
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); render();
+}));
+document.getElementById("copy").addEventListener("click", async () => {
+  const rows = ["uid,what,sharp,note"].concat(ITEMS.filter(it => ans[it.key]).map(it => { const a = ans[it.key]; return [it.uid, a.what || "", a.sharp || "", '"' + (a.note || "").replace(/"/g, '""') + '"'].join(","); }));
+  try { await navigator.clipboard.writeText(rows.join("\n")); setStatus("Copied " + (rows.length - 1) + " rows"); } catch (e) { setStatus("Copy was blocked"); }
+});
+(async () => {
+  try { ITEMS = await (await fetch("items.json")).json(); } catch (e) { document.getElementById("count").textContent = "Could not load the crops"; return; }
+  render();
+  const timer = setTimeout(() => { if (!db) setStatus("Saving in this browser only"); }, 10000);
+  try {
+    const d = await (window.claude && window.claude.use ? window.claude.use("db") : null);
+    if (!d) { clearTimeout(timer); setStatus("Saving in this browser only"); return; }
+    const snap = await d.collection("audit").get();
+    clearTimeout(timer); db = d;
+    for (const doc of snap.docs) ans[doc.id] = { ...doc.data(), ...(ans[doc.id] || {}) };
+    try { localStorage.setItem(LS, JSON.stringify(ans)); } catch (e) {}
+    render(); setStatus("Saving to the page");
+  } catch (e) { clearTimeout(timer); setStatus("Saving in this browser only"); }
+})();
+}
+</script>
+</body></html>

@@ -52,7 +52,7 @@ Status words: **adopted** (in the pipeline), **rejected** (tried, did not work, 
 
 - A visual purity check of the October clusters (does cluster 8 hold only substrate, what do the never-viewed clusters 0, 9-12, 15 hold), like the DinoVdeau label check. Suggested 2026-12-11.
 - A giant-clam-only gate (distractor prompts or the head's classes).
-- A coral / not-coral audit of about 200 crops stratified by cluster and the head's margin, with answers live coral / dead coral / giant clam / other / too blurred (the label check above is a first, smaller version). Would also give labels to pick the head's cut-off and a blur measure.
+- **Coral audit, prepared 2026-12-11 (not run):** 120 random crops, one per photo, on photos never labelled, stratified by `lap_norm_224`; blind page (what is it, sharp enough?); cut-off rules fixed in advance for both blur and DinoVdeau, expert set used only afterwards. `docs/experiments/2026-12-11_coral_audit/`. Replaces the 200-crop cluster audit (DinoVdeau beat the clusters, so cluster purity matters less).
 - A working blur gate: focus measured inside an eroded mask or at the model's 224 px, Tenengrad or FFT energy, chosen on labelled blurred crops (`docs/algorithm_ideas.md` idea 2).
 - Ask Assaf whether dead coral should be excluded (does the survey count only living colonies?).
 - Everything else, with evidence and cost: `docs/algorithm_ideas.md`.
