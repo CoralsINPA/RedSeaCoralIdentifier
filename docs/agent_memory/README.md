@@ -7,6 +7,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 1. **Current understanding** (below): the short version, updated every session. **`docs/attempts_log.md`** lists every attempt (successful or failed) with its status and code; read it before trying something.
 2. `sessions/`, newest first: what each session did, verified and concluded.
    - `sessions/2026-12-07_label_free_round1.md`: Favia merge, look-alike groups, square-padded crops, rescore; how the expert crops were chosen.
+   - `sessions/2026-12-12_noncoral_and_genus.md`: the non-coral call in the pipeline (partial full-run scoring), Pavona as a blur fallback, the genus plan without new expert labels; handoff `docs/handoff_2026-12-12.md`.
    - `sessions/2026-12-11_coral_audit.md`: the 120-crop audit (model-drafted, checked answers), the DinoVdeau line 0.58, the blur line rejected.
    - `sessions/2026-12-11_dinovdeau_head.md`: DinoVdeau's head as a non-coral filter: weak against the clusters, AUC 0.84 on the expert set's real labels; a reviewer's visual check (92 answers) gives margin AUC 0.80-0.87, mostly dead coral and clams, weak on blurred corals; the blur measure misses blur.
    - `sessions/2026-12-11_label_free_round3.md`: WoRMS prompts no gain; distractor gate rejected (catches giant clams only); Al-Wajh withdrawn.
