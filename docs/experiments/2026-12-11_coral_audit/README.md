@@ -57,6 +57,7 @@ DinoVdeau margin > 0.58 on all 77 rows (masked crop): 1 of 54 hard corals (IMG_7
 
 - The DinoVdeau gain is +5.6 points (1.4-10.2). Neither choice moves exact accuracy on the expert set much, because that set is almost all identifiable hard corals.
 - **Pavona:** 14 audit crops were predicted Pavona (6.8% weighted). Only 1.1% of the run is Pavona on a usable hard coral; most of these calls fall on blurred crops (5.1%) or non-corals (4.4%). With DinoVdeau and a perfect blur call, Pavona drops to 1.4% (0.5-2.6), against 0.4% in the survey. The Pavona over-prediction looks mostly like a catch-all for junk crops, so a better blur call is where the genus-mix gain is.
+- **Pavona vs blur** (`pavona_vs_blur.py`). In the audit, Pavona was given to 16% (weighted) of crops answered too blurred, 3% of "a bit soft" crops and none of the 11 sharp ones. The 14 Pavona calls were 5 unsure, 4 hard, 3 other and 2 dead. On the full run, Pavona's share falls steadily from 16% in the blurriest tenth (by `lap_norm_224`) to 6% in the sharpest. Pavona calls have a median confidence of 0.21, against 0.42 for other genera. So Pavona works as a fallback for featureless crops. Blur explains much of the over-prediction but not all of it: the sharpest tenth is still at 6%, against 0.4% in the survey.
 
 ## Design (fixed before any answer is seen)
 
@@ -81,6 +82,7 @@ DinoVdeau margin > 0.58 on all 77 rows (masked crop): 1 of 54 hard corals (IMG_7
 | `draft_answers.csv` | the 120 model drafts (`uid, what_draft, sharp_draft, conf_draft, note_draft`) |
 | `answers.csv` | the final answers (`uid, what, sharp, checked` = `tapped` or `approved_as_is`), read from the page's `audit` collection |
 | `projection.py` | projected effect of each choice on the full run, from the weighted audit sample |
+| `pavona_vs_blur.py` | Pavona share by sharpness (audit) and by blur score (full run), with confidence |
 | `score_expert.py` | scores the two lines once on the expert set (Drive files listed in its header) |
 
 ## How to run
