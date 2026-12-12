@@ -5,6 +5,45 @@ Collected on 2026-10-11, during the code organization, for the algorithm-plannin
 - **Baseline:** the 20-genus zero-shot run over all images, with correct crops and saved embeddings, from refactor Stage B. It ran on 2026-10-12 (`docs/agent_memory/sessions/2026-10-12_baseline_run.md`). Ideas are compared against it.
 - **Background:** `docs/agent_memory/README.md` ("Current understanding"), `docs/agent_memory/assaf_review_confusion_matrix.md`, `docs/agent_memory/sessions/2026-10-11_parity_run_1.md`, `docs/agent_memory/sessions/2026-10-12_baseline_run.md`, and plan §6 of `docs/organization_plan.md`.
 
+## Assets and evidence (read before proposing anything; updated 2026-12-12)
+
+What exists for all 16,080 kept crops, and what each piece is good for. Check every new idea against this list first.
+
+| Asset | Where | Good for | Known limits |
+|---|---|---|---|
+| BioCLIP-FT zero-shot predictions (20 genera) + 512-d embeddings | `<run>/predictions/…hard20__all.parquet`, `<run>/features/finetuned-bioclip__masked.npz` | the genus answer; reliable on distinctive genera (Acropora, Porites, Platygyra, Millepora, Montipora, Stylophora, Hydnophora, Echinopora, Pocillopora) | massive complex (13 of 23 expert errors); Pavona is a low-confidence fallback for blurred and featureless crops (16% of too-blurred crops, 0 of 11 sharp; median confidence 0.21 vs 0.42) |
+| DinoVdeau-large 1024-d embeddings (`pooler_output`, masked square, 518 px) | `<run>/features/dinovdeau-l__masked_square.npz` (61 MB, 2026-10-14) | **growth form**: its clusters separate branching, brain, Porites, Favites and agree with BioCLIP's labels; they also isolate non-coral (substrate, clams) (`docs/clustering_results.md`) | does not separate genera within a growth form; cannot feed DinoVdeau's own head (that needs class token + mean patch token) |
+| DinoVdeau head non-coral margin | `<reports>/dinovdeau_margins_2026-12-12/` (1,100 of 1,709 photos so far), audit and expert crops | non-coral call at margin > 0.58 (AUC 0.82 on the audit; 1 of 54 hard corals on the expert set) | needs a GPU per new crop |
+| Blur measure `lap_norm_224` | `<reports>/focus_measures_2026-12-11/focus.parquet` | sees blur better than the old filter | weak on random crops (AUC 0.685) |
+| Coral audit (120 random crops: what is it, sharp enough?) | `docs/experiments/2026-12-11_coral_audit/answers.csv` | coral / non-coral and sharpness labels, weighted to the run | model-drafted, checked by the lead (not blind); 11 sharp answers only |
+| Assaf's expert set | `assaf_expert_test_set.csv` | **the only genus test** (51 in-set landscape rows) | never train or tune on it; no more expert labels will come |
+| Survey counts | `ground_truth_genus_counts.csv` | the genus mix to aim for | a target, not per-crop truth; tuning to it removes it as a check |
+
+## External labelled data (checked 2026-12-12)
+
+No more expert labels will come, so outside expert-labelled data is the way to train beyond zero-shot. The expert set stays the only test.
+
+| Dataset | Access | Labels | Fit for us |
+|---|---|---|---|
+| **Eilat fluorescence** (Beijbom et al. 2016, Sci. Rep. 6:23166; Dryad doi:10.5061/dryad.t4362) | public; Dryad asks for a login to download; 22 GB (reflectance + fluorescence) | 212 photos × 200 random points = 42,400 points, by coral experts (97.8% agreement on a re-check): Faviidae, Stylophora, Platygyra, Acropora, Pocillopora, Millepora, bare substrate, unknown, other hard coral, other invertebrates. 0.35 m² per photo, 3-15 m, night dives, Canon 5D | **genus for 5 genera + the massive complex as one family**, same reef area (IUI Eilat). Points, not colony crops; night lighting. README and per-class counts not checked |
+| **Coralscapes v1** (EPFL, ICCV-W 2025) | open: Hugging Face `EPFL-ECEO/coralscapes` (Apache-2.0), Zenodo 15061505 | 2,075 images (1024×2048) from 35 Red Sea sites (Djibouti, Eritrea, Sudan, Jordan, Israel), 174k expert polygons, 39 classes: growth form × alive / bleached / dead (branching, massive/meandering, meandering, table Acropora), plus acropora, pocillopora, stylophora, millepora, turbinaria, clam, sponge, rubble, algae-covered substrate, unknown hard substrate, background (too far or too blurry) | **growth form, alive vs dead, non-coral, blur-like "background"**; polygons allow colony crops like ours. GoPro video frames. Marked deprecated in favour of V2 |
+| **CoralscapesV2** (arXiv 2609.12826, Sept 2026) | release not stated in the paper | 2,433 images, about 270k polygons, 95 classes incl. lobophyllidae, porites, fungiidae, **pavona**, galaxea, goniopora, seriatopora, soft-coral families, brain coral, thin plate/encrusting | would add genus classes we lack (Pavona as a real class); only part of the class list was read |
+| ReefNet (Hugging Face `ReefNet/ReefNet-1.0`, CC-BY-4.0) | annotations public; images fetched per CoralNet source | about 925k genus point labels, 76 CoralNet sources (mostly not Red Sea) | BioCLIP-FT was already fine-tuned on it, so little new signal |
+| EILAT texture patches (Shihavuddin 2017) | public | 1,123 patches of 64×64 px, 8 classes (branched I-III, brain, favid, dead, sand, urchin) | too small to compare with colony crops |
+| CoralNet source 1944 (Eilat North Beach 2020, 649 images) | public | 7 labels, a single "Hard coral" | no genus; other public Eilat sources (IUI, 120 and 57 images) not checked |
+| Raphael et al. 2020 (Sci. Rep., Eilat, 11 genera incl. Favia, Cyphastrea, Goniastrea, Pavona) | **on request** from the corresponding author | over 5,000 images | the closest match for the massive complex, if shared |
+| Gulf of Eilat competition study (J. Mar. Sci. Eng. 14:955, 2026) | **on request** | 5,500 images; boxes around Acropora, Favia, Platygyra, Stylophora colonies | colony boxes in the same gulf, if shared |
+
+The workspace shell cannot reach Hugging Face, Dryad or CoralNet; downloads go through Colab.
+
+## Genus plan without new expert labels (2026-12-12)
+
+1. Finish the non-coral call and a better blur call first (`docs/handoff_2026-12-11.md`).
+2. **Growth-form level** (likely the most defensible output): a small classifier on DinoVdeau + BioCLIP embeddings, trained on Coralscapes colony crops (growth form × alive/dead, plus its acropora / pocillopora / stylophora / millepora classes), optionally checked by a growth-form audit of our own crops (drafted, checked by the lead, rules fixed in advance).
+3. **Genus where it is supported:** Acropora, Stylophora, Pocillopora, Platygyra, Millepora and a "Faviidae / massive" group from the Eilat fluorescence points (patches around points), on the same embeddings. Output a genus where the classifier and zero-shot agree, the group otherwise.
+4. Score once on Assaf's 51 landscape rows, after every choice is fixed. Expect domain shift (other cameras, video frames, point patches).
+5. Optional: ask the authors of Raphael et al. 2020 and the 2026 competition study for their data (the lead's decision).
+
 ## Where we stand
 
 - **Pipeline:**
