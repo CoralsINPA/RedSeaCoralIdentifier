@@ -17,6 +17,7 @@ import pandas as pd
 
 from coralid.focus import UNIDENTIFIABLE
 from coralid.genera import GeneraConfig, load_genera
+from coralid.noncoral import NOT_CORAL
 from coralid.zero_shot import META_COLUMNS, predictions_table
 
 _DERIVED = ("predicted_genus", "confidence", "runner_up", "margin", "group_or_genus")
@@ -55,18 +56,19 @@ def add_group_answer(
 
 
 def answered(predictions: pd.DataFrame) -> pd.DataFrame:
-    """The rows that give an answer: without those routed to "unidentifiable" (blur routing).
+    """The rows that give a genus answer: without "unidentifiable" (blur) and "not_coral" rows.
 
     Use it before comparing a genus mix with the survey, so set-aside crops do not count.
     """
     answer = predictions.get("group_or_genus", predictions["predicted_genus"])
-    return predictions[answer != UNIDENTIFIABLE]
+    return predictions[~answer.isin([UNIDENTIFIABLE, NOT_CORAL])]
 
 
 def grouped_accuracy(joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]) -> dict[str, int]:
     """Counts over expert rows (`status == "in_set"`).
 
     `exact_genus`, `right_group`, `unidentifiable` (set aside by blur routing, not a mistake),
+    `not_coral` (a coral the non-coral call set aside: a miss, counted apart from wrong genera),
     `no_answer` (no prediction left, e.g. removed by blur routing) and `wrong` (the rest).
     """
     rows = joined[joined["status"] == "in_set"]
@@ -75,14 +77,16 @@ def grouped_accuracy(joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]) 
     exact = answer == rows["expert_genus"]
     group = (answer != rows["predicted_genus"]) & (rows["expert_genus"].map(member_of) == answer)
     unidentifiable = answer == UNIDENTIFIABLE
+    not_coral = answer == NOT_CORAL
     no_answer = answer.isna()
     return {
         "n": len(rows),
         "exact_genus": int(exact.sum()),
         "right_group": int(group.sum()),
         "unidentifiable": int(unidentifiable.sum()),
+        "not_coral": int(not_coral.sum()),
         "no_answer": int(no_answer.sum()),
-        "wrong": int(len(rows) - (exact | group | unidentifiable | no_answer).sum()),
+        "wrong": int(len(rows) - (exact | group | unidentifiable | not_coral | no_answer).sum()),
     }
 
 

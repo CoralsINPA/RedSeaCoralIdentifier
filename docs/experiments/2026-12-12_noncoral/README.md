@@ -1,0 +1,17 @@
+# Non-coral call in the pipeline (2026-12-12)
+
+The DinoVdeau line set by the coral audit (`../2026-12-11_coral_audit/`, Results: margin > 0.58) is now available in the pipeline as `coralid.noncoral`:
+- `route_noncoral` answers `not_coral` for crops above the line. It removes no row, and blur routing applied afterwards overrides it with "unidentifiable".
+- `postprocess.answered` leaves `not_coral` rows out of the genus mix.
+- `grouped_accuracy` counts in-set expert rows answered `not_coral` in their own column (a miss, kept apart from wrong genera).
+- The hook is in `notebooks/02_zero_shot.ipynb` (the expert and mix cell). It runs only once a margin table covers at least 99% of the crops; until then the notebook prints why it skipped.
+
+DinoVdeau lives in the exploration package, which no pipeline module may import, so the margins reach the pipeline as a table: `<run>/reports/dinovdeau_margins_2026-12-12/margins.parquet` (`uid`, `dinovdeau_margin`, the 31 class scores).
+
+| File | What |
+|---|---|
+| `score_margins.py` | Colab cell (GPU): scores all kept crops with DinoVdeau's head on the masked square crop (same call as the audit), in resumable parts of 50 photos |
+
+**Status:** code and tests are done; the full-run scoring has not been run yet. Expected on the run, from the audit sample: about 18% of crops answered `not_coral`, and the share of genus answers on usable living hard coral rising from about 41% to 47% (`../2026-12-11_coral_audit/projection.py`).
+
+**To run:** Colab with a GPU, `notebooks/02_zero_shot.ipynb` from GitHub, first cell `BRANCH = "feat/blur-flag"`, `EXTRAS = "dino"`, `DATA_ROOT = "/content/drive/MyDrive/CoralsMasking"`. Run setup (approve Drive, restart if asked), then config, then `exec(open(f"{REPO_DIR}/docs/experiments/2026-12-12_noncoral/score_margins.py").read())`. After that, the notebook's expert and mix cell reports the `merged+groups+noncoral` and `merged+groups+noncoral+blur` variants.

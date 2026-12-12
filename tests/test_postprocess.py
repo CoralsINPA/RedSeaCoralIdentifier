@@ -33,6 +33,7 @@ def test_group_is_answered_only_when_the_lead_inside_the_group_is_small():
         "exact_genus": 1,
         "right_group": 1,
         "unidentifiable": 0,
+        "not_coral": 0,
         "no_answer": 0,
         "wrong": 1,
     }
@@ -53,6 +54,7 @@ def test_grouped_accuracy_counts_set_aside_rows_apart_from_wrong():
         "exact_genus": 1,
         "right_group": 0,
         "unidentifiable": 1,
+        "not_coral": 0,
         "no_answer": 1,
         "wrong": 1,
     }
