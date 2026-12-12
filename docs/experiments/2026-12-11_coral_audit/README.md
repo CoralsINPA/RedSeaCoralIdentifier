@@ -45,6 +45,19 @@ DinoVdeau margin > 0.58 on all 77 rows (masked crop): 1 of 54 hard corals (IMG_7
 - The blur line from this audit is not recommended. The rule produced an unstable line that costs 4 correct answers on the expert set for 1 more unidentifiable caught. `lap_norm_224` is too weak a measure (AUC 0.685 on random crops). 0.055 stays provisional, since it was chosen on the expert set. Next: the blur classifier on stored BioCLIP embeddings (handoff step 2), which now has 54 too-blurred answers to train on instead of 12.
 - **Limits:** labels are model-drafted and checked by one non-expert reviewer, and 104 of 120 were approved without a tap. The blur rule's use of "sharp" alone as the crops to keep left only 11 of them.
 
+**Projected effect on the full run** (`projection.py`, 2026-12-12; weighted audit sample, bootstrap 90% intervals). "Precision" means the share of genus answers that fall on a living hard coral not too blurred to name.
+
+| Choice | Precision | Crops answered |
+|---|---|---|
+| today | 41% (31-51) | 100% |
+| + DinoVdeau 0.58 | 47% (36-58) | 82% |
+| + blur 0.055 | 42% (31-53) | 88% |
+| + both | 48% (36-60) | 73% |
+| + DinoVdeau + a perfect blur call (ceiling) | 65% (52-78) | 59% |
+
+- The DinoVdeau gain is +5.6 points (1.4-10.2). Neither choice moves exact accuracy on the expert set much, because that set is almost all identifiable hard corals.
+- **Pavona:** 14 audit crops were predicted Pavona (6.8% weighted). Only 1.1% of the run is Pavona on a usable hard coral; most of these calls fall on blurred crops (5.1%) or non-corals (4.4%). With DinoVdeau and a perfect blur call, Pavona drops to 1.4% (0.5-2.6), against 0.4% in the survey. The Pavona over-prediction looks mostly like a catch-all for junk crops, so a better blur call is where the genus-mix gain is.
+
 ## Design (fixed before any answer is seen)
 
 - **Pool:** kept crops with a blur score and at least 2,000 interior pixels at 224 px, on photos that hold none of the crops labelled before (the 103 crops of the label check, Assaf's 77 rows). The 150 random photos of the blur work were not recorded in the repo, so a few of their photos may be drawn again (about 9% of unlabelled photos); none of their crops were labelled.
@@ -67,6 +80,7 @@ DinoVdeau margin > 0.58 on all 77 rows (masked crop): 1 of 54 hard corals (IMG_7
 | `draft_rubric.md` | the instructions the drafting subagents followed (images only) |
 | `draft_answers.csv` | the 120 model drafts (`uid, what_draft, sharp_draft, conf_draft, note_draft`) |
 | `answers.csv` | the final answers (`uid, what, sharp, checked` = `tapped` or `approved_as_is`), read from the page's `audit` collection |
+| `projection.py` | projected effect of each choice on the full run, from the weighted audit sample |
 | `score_expert.py` | scores the two lines once on the expert set (Drive files listed in its header) |
 
 ## How to run
