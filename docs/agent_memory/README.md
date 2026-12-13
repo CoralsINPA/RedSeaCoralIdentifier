@@ -7,6 +7,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 1. **Current understanding** (below): the short version, updated every session. **`docs/attempts_log.md`** lists every attempt (successful or failed) with its status and code; read it before trying something.
 2. `sessions/`, newest first: what each session did, verified and concluded.
    - `sessions/2026-12-07_label_free_round1.md`: Favia merge, look-alike groups, square-padded crops, rescore; how the expert crops were chosen.
+   - `sessions/2026-12-13_noncoral_full_run.md`: the non-coral call on all 16,080 crops (20.1% not_coral, expert 36 to 35 + 1 not_coral, genus-mix gap 59.8 to 56.2 points); the blur classifier proposed with its rules fixed before training.
    - `sessions/2026-12-12_noncoral_and_genus.md`: the non-coral call in the pipeline (partial full-run scoring), Pavona as a blur fallback, the genus plan without new expert labels; handoff `docs/handoff_2026-12-12.md`.
    - `sessions/2026-12-11_coral_audit.md`: the 120-crop audit (model-drafted, checked answers), the DinoVdeau line 0.58, the blur line rejected.
    - `sessions/2026-12-11_dinovdeau_head.md`: DinoVdeau's head as a non-coral filter: weak against the clusters, AUC 0.84 on the expert set's real labels; a reviewer's visual check (92 answers) gives margin AUC 0.80-0.87, mostly dead coral and clams, weak on blurred corals; the blur measure misses blur.
@@ -34,7 +35,8 @@ The snapshots were imported from the claude.ai project memory on 2026-10-11.
 
 ## Current understanding
 
-**December 2026 (updated 2026-12-11). Start with `docs/handoff_2026-12-11.md`.**
+**December 2026 (updated 2026-12-13). Start with `docs/handoff_2026-12-12.md` (updated 2026-12-13).**
+- **Non-coral call on the full run (2026-12-13):** DinoVdeau margin > 0.58 answers `not_coral` for 20.1% of the 16,080 crops; expert landscape 36 exact to 35 + 1 not_coral (IMG_7067#23, also blur-flagged), 15 wrong before and after; genus-mix gap to the survey 59.8 to 56.2 points, Pavona 12.9% to 11.2% (survey 0.4%). Recommended for adoption; the lead decides. The rest of the Pavona over-prediction is on blurred crops: a blur classifier on stored embeddings is proposed (`docs/experiments/2026-12-13_blur_classifier/`, rules fixed before training, awaiting approval).
 - Label-free rounds: Favia merge + look-alike groups adopted (expert landscape 34 to 36/51, on main); square padding, WoRMS prompts and the distractor gate rejected; Al-Wajh blocked.
 - Non-coral: DinoVdeau's own head (branch `feat/dinovdeau-head`) separates non-corals, mostly dead coral and giant clams (AUC 0.80-0.87 on reviewed crops, 0.84 on the expert set); its cut-off must come from labels. The October clusters are a poor yardstick.
 - Blur: the old filter does not see blur; `lap_norm_224` (AUC 0.79) measured on all 16,080 crops; routing to "unidentifiable" (branch `feat/blur-flag`) flags 10.7%, leaves the genus mix unchanged; its line 0.055 was chosen on the expert set by mistake and is provisional.
