@@ -15,6 +15,7 @@ from sklearn.preprocessing import StandardScaler
 from coralid.baseline import load_baseline
 from coralid.explore.embed import load_features
 from coralid.focus import full_focus_table
+from coralid.manifest import read_manifest
 from coralid.noncoral import _uids, full_margin_table
 from coralid.reports import new_report_folder
 
@@ -64,13 +65,25 @@ assert len(heads) == 31, heads
 focus = full_focus_table(cfg).drop_duplicates("uid").set_index("uid")
 dres = load_features(cfg, "dinovdeau-l")
 dino = pd.DataFrame(dres.features, index=dres.uids)
-for name, index in (("margins", mt.index), ("focus", focus.index), ("DINOv2-L", dino.index)):
+# free signals (amended 2026-12-14, before training): CoralSCOP's own mask scores, the mask area,
+# BioCLIP's confidence and its gap to the runner-up
+man = read_manifest(cfg.manifest_path).drop_duplicates("uid").set_index("uid")
+clip = base.predictions[["confidence", "margin"]].set_axis(uids_all).groupby(level=0).first()
+FREE_MAN, FREE_CLIP = ["predicted_iou", "stability_score"], ["confidence", "margin"]
+for name, index in (("margins", mt.index), ("focus", focus.index), ("DINOv2-L", dino.index),
+                    ("manifest", man.index), ("BioCLIP", clip.index)):
     missing = (set(uids_all) | set(lab["uid"])) - set(index)
     assert not missing, f"{name}: {len(missing)} crops missing, e.g. {sorted(missing)[:3]}"
 
 
 def design(uids, which):
-    small = np.hstack([mt.loc[uids, heads].to_numpy(), np.log(focus.loc[uids, ["lap_norm_224"]].to_numpy(float))])
+    small = np.hstack([
+        mt.loc[uids, heads].to_numpy(),
+        np.log(focus.loc[uids, ["lap_norm_224"]].to_numpy(float)),
+        man.loc[uids, FREE_MAN].to_numpy(float),
+        np.log(man.loc[uids, ["area"]].to_numpy(float)),
+        clip.loc[uids, FREE_CLIP].to_numpy(float),
+    ])
     parts = {"U0": [small], "U1": [dino.loc[uids].to_numpy()], "U2": [small, dino.loc[uids].to_numpy()]}[which]
     return np.hstack(parts).astype(np.float64)
 

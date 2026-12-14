@@ -1,7 +1,7 @@
 """Rule 3 of README.md, fixed before the test was labelled.
 
 Usage: python analyse_test.py items.parquet answers_lead.csv [answers_model.csv]
-items.parquet comes from build_test.py; answers have columns uid, what, sharp. The lead's blind
+items.parquet comes from build_test.py; answers have columns uid, what, sharp and, on the test page, fit (yes / partly / no). The lead's blind
 answers are the labels; the model's are a second opinion (agreement only). The sample is uniform,
 so every crop has the same weight. Bootstrap: 2,000 resamples of crops, seed 20261214.
 """
@@ -19,7 +19,8 @@ def precision(usable, answers):
 
 
 def main(items_path, lead_path, model_path=None):
-    a = pd.read_parquet(items_path).merge(pd.read_csv(lead_path)[["uid", "what", "sharp"]], on="uid")
+    lead = pd.read_csv(lead_path)
+    a = pd.read_parquet(items_path).merge(lead[["uid", "what", "sharp"] + (["fit"] if "fit" in lead else [])], on="uid")
     usable = ((a["what"] == "hard") & (a["sharp"] != "blurred")).to_numpy()
     pipe, clf = a["pipeline_answers"].to_numpy(bool), a["clf_answers"].to_numpy(bool)
     print(f"labelled {len(a)}; usable living hard coral {usable.mean():.1%} of the sample")
@@ -37,6 +38,12 @@ def main(items_path, lead_path, model_path=None):
           f"{'ADOPT' if gain >= BAR and lo > 0 else 'do not adopt'}")
     print("classifier's reasons for set-aside crops vs the lead's answer:")
     print(pd.crosstab(a.loc[~clf, "reason"], a.loc[~clf, "what"] + "/" + a.loc[~clf, "sharp"]))
+    if "fit" in a:  # reported only; not part of rule 3
+        print("mask covers one object:", a["fit"].value_counts(normalize=True).round(3).to_dict())
+        for name, ans in (("adopted pipeline", pipe), ("classifier", clf)):
+            print(f"  {name}: usable among answers by fit",
+                  {f: round(precision(usable[(a['fit'] == f).to_numpy()], ans[(a['fit'] == f).to_numpy()]), 3)
+                   for f in ("yes", "partly", "no")})
     if model_path:
         m = a.merge(pd.read_csv(model_path)[["uid", "what", "sharp"]], on="uid", suffixes=("", "_m"))
         mu = ((m["what_m"] == "hard") & (m["sharp_m"] != "blurred")).to_numpy()
