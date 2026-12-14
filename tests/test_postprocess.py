@@ -46,6 +46,46 @@ def test_group_is_answered_only_when_the_lead_inside_the_group_is_small():
     }
 
 
+def test_flag_mode_keeps_the_genus_and_marks_the_close_call():
+    table = _table([[0.0, 0.45, 0.40, 0.15], [0.0, 0.70, 0.10, 0.20], [0.0, 0.1, 0.1, 0.8]])
+    groups = {"massive": ["Dipsastraea", "Favites"]}
+    out = add_group_answer(table, groups, 0.10, mode="flag")
+    assert list(out["group_or_genus"]) == ["Dipsastraea", "Dipsastraea", "Acropora"]
+    assert list(out["uncertain"]) == [True, False, False]
+    assert out.loc[0, "uncertain_group"] == "massive" and out["uncertain_group"][1:].isna().all()
+    answer_mode = add_group_answer(table, groups, 0.10, mode="answer")
+    assert list(answer_mode["uncertain"]) == [True, False, False]  # flagged in both modes
+
+
+def test_the_project_config_answers_a_genus_with_a_flag():
+    from coralid.genera import load_genera
+    from coralid.postprocess import finalize, genus_columns
+
+    g = load_genera()
+    assert g.group_mode == "flag"
+    probs = np.zeros((1, 20), dtype=np.float32)
+    names = g.genera("hard20")
+    probs[0, names.index("Favites")], probs[0, names.index("Goniastrea")] = 0.50, 0.45
+    rows = [{"image_name": "I0", "coral_id": 0, "bbox": [0, 0, 1, 1], "area": 1}]
+    out = finalize(predictions_table(rows, probs, names), g)
+    assert out.loc[0, "group_or_genus"] == "Favites" and out.loc[0, "uncertain_group"] == "massive"
+    assert {"uncertain", "uncertain_group", "low_reliability"}.isdisjoint(genus_columns(out))
+
+
+def test_unknown_group_mode_is_refused(tmp_path):
+    import pytest
+    import yaml
+
+    from coralid.genera import GeneraError, default_genera_path, load_genera
+
+    data = yaml.safe_load(open(default_genera_path(), encoding="utf-8"))
+    data["group_mode"] = "maybe"
+    path = tmp_path / "g.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(GeneraError):
+        load_genera(path)
+
+
 def test_grouped_accuracy_counts_set_aside_rows_apart_from_wrong():
     joined = pd.DataFrame(
         {

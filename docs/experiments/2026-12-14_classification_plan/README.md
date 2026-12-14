@@ -1,51 +1,75 @@
-# Classification plan (PROPOSED 2026-12-14, waiting for the lead's answer; nothing trained)
+# Classification plan (2026-12-14)
 
-The pipeline in three steps: **CoralSCOP cuts** each colony out of the photo, **the gatekeeper decides** which cuts get an answer, **BioCLIP names** them. This plan changes only the last step: how fine an answer is given (genus, look-alike group or growth form) and with what outside evidence.
+The pipeline in three steps: **CoralSCOP cuts** each colony out of the photo, **the gatekeeper decides** which cuts get an answer, **BioCLIP names** them. This plan changes only the naming step. **The output is a genus by definition** (the lead, 2026-12-14): every answered crop gets one of the 20 genera, never a group or a growth form.
 
-Starting point: the 15 wrong expert answers ([`../2026-12-14_expert_errors/`](../2026-12-14_expert_errors/README.md)). 8 are confident answers inside a look-alike group, mostly on clear crops; 5 are poor crops; Porites is missed with near-zero probability. **Caveat:** that look opened Assaf's rows one by one, so Assaf's set cannot test blind any rule chosen because of it. Below, every choice is justified from other evidence, and Assaf's score is reported as a guard (it must not get worse), not as proof.
+Starting point: the 15 wrong expert answers ([`../2026-12-14_expert_errors/`](../2026-12-14_expert_errors/README.md)). 8 are confident answers inside a look-alike group, mostly on clear crops; 5 are poor crops; Porites is missed with near-zero probability.
 
-New fact (checked 2026-12-14): **CoralscapesV2 is public** (Hugging Face `josauder/coralscapesV2`, Apache-2.0, not gated): 2,433 labelled frames from 41 Red Sea sites, 95 classes, with its own classes for **porites, pavona**, galaxea, goniopora, lobophylliidae, seriatopora, stylophora, pocillopora, acropora, table acropora, millepora, turbinaria, fungiidae, soft corals (malacalcyonacea, xeniidae, nephtheidae, leather coral), and growth forms (brain, massive, meandering, branching, thin plate / encrusting, other hard coral), each alive / bleached / dead. It has **no** Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea or Platygyra classes. The repo is 220 GB in all; the size of the labelled frames alone (`data/`, without `sequences/`) is not shown on the page and must be checked first. V1 (`EPFL-ECEO/coralscapes`, 5.9 GB, 39 classes) is marked deprecated in its favour.
+**Caveat on Assaf's set:** that look opened his rows one by one, so a rule chosen because of them cannot be tested blind on them. Every choice below is justified from other evidence; Assaf's set is scored once at the end as a guard (it must not get worse), not as proof.
 
-## Part A: always answer the look-alike groups (no training) — REJECTED by the lead, 2026-12-14
+## Decided 2026-12-14 (the lead)
 
-**Decision:** the output must be a genus by definition; a group answer is not acceptable. Kept below for the record.
+- **Close calls: genus kept, flagged** (done, `group_mode: flag` in `genera.yaml`): when the top genus is in a look-alike group and leads the group's next member by under 0.10, the answer stays the genus and `uncertain = True`, `uncertain_group` names the group. Until now the group name was the answer (11.3% of crops). Assaf's set is unchanged (none of its rows is a close call).
+- **Part A (always answer the group) rejected:** a group is not a genus.
+- **Order of the three genus options:** (1) CoralscapesV2, (2) full-resolution patches, (3) ReefNet. No data request to the Raphael et al. authors.
 
-**Rule:** when BioCLIP's genus is in the massive group (Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea) or the lobophylliid group (Acanthastrea, Lobophyllia), the answer is the group, whatever the confidence. `group_cutoff` becomes "always" for these two groups. One line in `configs/genera.yaml` plus `coralid.postprocess`.
+## Option 1: CoralscapesV2 picks the family, BioCLIP the genus (design FIXED before any training)
 
-**Why (evidence outside Assaf's set):** no outside labelled data can check these genera (Coralscapes V1 and V2 have no class for any of them; V2 has lobophylliidae only as a family); the survey mix shows the model cannot apportion them (Leptastrea 5.5x, Cyphastrea 0.28x, Dipsastraea 0.14x before the merge); they are told apart by corallite detail that a 224 px crop loses (`algorithm_ideas.md` idea 7).
+**Data:** CoralscapesV2 (Hugging Face `josauder/coralscapesV2`, Apache-2.0, not gated; checked 2026-12-14): 2,433 labelled frames, 1024x2048, 41 Red Sea dive sites, 95 classes alive / bleached / dead. Labelled frames only (`data/`, 6.75 GB: train 4.95, validation 0.41, test 1.39); the 220 GB `sequences/` and `instances/` are not used. Downloaded into the Colab runtime, not to Drive.
 
-**Cost:** every answer whose top genus is one of these seven becomes a group answer. Not yet counted on the full run; likely well above today's 11.3% group answers (Dipsastraea alone is 13.6% of crops after the merge). Count it first.
+**Classes used and the genera each one allows** (living classes only; bleached and dead are left to the gatekeeper):
 
-**On Assaf's set (computed during the look, so not blind):** wrong 15 to 7, exact genus 35 to 28, right group 0 to 15.
+| CoralscapesV2 class | Allowed genera (of our 20) |
+|---|---|
+| porites alive | Porites |
+| pavona alive | Pavona |
+| galaxea alive | Galaxea |
+| acropora alive, table acropora alive | Acropora |
+| pocillopora alive | Pocillopora |
+| stylophora alive | Stylophora |
+| seriatopora alive | Seriatopora |
+| millepora | Millepora |
+| lobophylliidae alive | Acanthastrea, Lobophyllia |
+| soft coral (malacalcyonacea, xeniidae, nephtheidae, leather coral) | none: soft coral |
+| every other living class (brain, massive, meandering, branching, thin plate / encrusting, other hard coral, goniopora, fungiidae, turbinaria) | no constraint |
 
-## Part B: an outside classifier from CoralscapesV2 (training; needs approval and a T4)
+The table is the mapping; it is not changed after training. Classes with no constraint are trained on (so the classifier has somewhere to put them) but never change an answer.
 
-**Target:** for each answered crop, the CoralscapesV2 class of the living coral: porites, pavona, galaxea, goniopora, lobophylliidae, acropora (incl. table), pocillopora, stylophora, seriatopora, millepora, turbinaria, fungiidae, brain/meandering, massive, branching (other), thin plate/encrusting, soft coral, other hard coral. Bleached and dead classes are left out (the gatekeeper handles them).
+**Crops:** one crop per connected polygon of a living class, at least 25,000 px after scaling the frame's long side to 2560 (our area filter), cut exactly like ours: the masked crop for BioCLIP-FT, the masked square for DINOv2-L, the same models and settings as our stored embeddings.
 
-**Sample:** colony crops cut from V2's polygons (one connected polygon = one crop, at least 25,000 px in our 2560 frame, like our area filter); split by dive site (V2's own train / validation / test).
+**Classifier:** multinomial logistic regression (class-balanced, L2, C from {0.1, 1, 10} by grouped cross-validation on the train sites) on three inputs: BioCLIP-FT 512-d, DINOv2-L 1024-d, both.
 
-**Model:** multinomial logistic regression on the same two embeddings we store for our crops (BioCLIP-FT 512-d on the masked crop, DINOv2-L 1024-d on the masked square), cut and embedded exactly as ours.
+**Combination rule (applied after the gatekeeper and the Favia merge):** let `c` be the classifier's top class and `p` its probability.
+1. If `p >= 0.5` and `c` allows a set of genera: the answer is BioCLIP's highest-probability genus **within that set** (for a one-genus class, that genus). It may equal BioCLIP's own answer.
+2. If `p >= 0.5` and `c` is a soft coral: the answer is `not_coral` (soft corals have no genus class; the gatekeeper already answers `not_coral` for them).
+3. Otherwise: BioCLIP's answer, unchanged.
 
-**Combination with BioCLIP (fixed in advance):**
-1. Both agree (BioCLIP's genus belongs to the V2 class, e.g. Porites and porites, Platygyra and brain/meandering): BioCLIP's answer as now (genus, or group under Part A).
-2. They disagree and V2's class is a genus (porites, pavona, galaxea, acropora, pocillopora, stylophora, seriatopora, millepora): V2's genus if its probability is at least 0.5, else the V2 growth form.
-3. They disagree and V2's class is a growth form or family: the V2 class (e.g. "massive", "thin plate/encrusting", "lobophylliidae").
-4. V2 says soft coral: `not_coral` (soft corals have no genus class).
+Every output keeps `coralscapes_class`, `coralscapes_p` and `answer_source` (`bioclip` or `coralscapes`). The close-call flag and the low-reliability flag are recomputed on the final answer.
 
-**Rules fixed before training:**
-- R1 (choose the model): highest macro-F1 on V2's validation sites among BioCLIP, DINOv2-L, both. V2's test sites are scored once afterwards and reported.
-- R2 (does it transfer to our photos?): the lead labels **120 crops blind, growth form only** (branching / rounded massive / brain-meandering / plate-encrusting / soft coral / other / can't tell; a one-page picture guide first; about 20-30 minutes). Adopt only if the V2 classifier's growth form agrees with her on at least **75%** of the crops she can tell, and at least **5 points** more than BioCLIP's genus mapped to its growth form (paired bootstrap 90% interval above 0).
-- R3 (guard on Assaf's set, scored once after R1-R2): wrong answers (at the level answered) must not rise above Part A's count. Reported with the non-blind caveat.
+**Rules (fixed now, before any training or labelling):**
+- **R1, model:** the input with the highest macro-F1 on CoralscapesV2's validation sites. Its test-site macro-F1 and per-class recall are reported once.
+- **R2, does it work on our photos?** Scored on the crops whose answer the rule changes (the crops that decide the question), drawn after R1, before anyone looks at them:
+  - up to 100 changed crops on photos nobody labelled before, at most 25 per new genus (or `not_coral`), one per photo, seed 20261214;
+  - each shown as a pair choice: the crop, and the two candidate answers (BioCLIP's genus and the rule's) in random order, each illustrated by 6 reference crops. The references come from CoralscapesV2 for its classes and from our own crops that BioCLIP names with confidence 0.95 or more otherwise. The lead picks A, B, neither or can't tell, without knowing which model proposed which;
+  - 20 calibration pairs mixed in: CoralscapesV2 test-site crops, whose true class is one of the two candidates. They measure how well a non-expert does on this task.
+  - **Adopted only if:** she is right on at least 16 of the 20 calibration pairs (else the test is inconclusive and nothing changes), **and** among the changed crops she can decide, the rule's answer is chosen more often than BioCLIP's with the paired bootstrap 90% interval above one half. Reported per new answer; one whose own share is below one half is left out of the rule (its row in the table is struck before Assaf's set is scored).
+- **R3, guard on Assaf's set** (once, after R1 and R2): the 51 in-set landscape rows. Wrong answers must not rise above 15 (now 35 exact / 1 set aside / 15 wrong). Reported with the caveat above; the two Porites rows (#14, #15 of the look) are among the rows seen.
 
-**What would make R2 not blind** (avoided by design): showing her any model answer or the stratum; crops from photos she labelled before (the 200 + 200 + 120 earlier crops and Assaf's photos are excluded); drawing the sample after seeing the classifier's output. The sample is drawn and frozen (seed in this README) before training: 120 random answered crops, one per photo.
+**What would make R2 not blind** (avoided by design): showing her which model proposed which answer, a crop from a photo she labelled before (the 200 + 200 + 120 earlier crops and Assaf's photos are excluded), or choosing the crops after looking at them.
 
-**Cost:** Colab CPU to check V2's size and cut crops (download of `data/` only, size unknown, probably 5-10 GB); T4 for about an hour to embed V2 crops (BioCLIP + DINOv2-L); her 120 labels. I ask before each long run.
+**Labelling load:** at most 120 pair choices (100 + 20), about 30 minutes.
 
-**What it can and cannot fix:** at best Porites (2 of the 15, and the main source of over-predicted Pavona in the run if V2's pavona class transfers) and a few growth-form level answers (#11-13). It cannot name genera inside the massive group: no outside labels exist for them.
+**What it can and cannot do:** it can move answers to Porites, Pavona, Galaxea, Acropora, Pocillopora, Stylophora, Seriatopora, Millepora or the likelier lobophylliid when the outside classifier is sure; it cannot choose between Dipsastraea, Favites, Goniastrea, Leptastrea and Cyphastrea (no outside labels for them).
 
-## Order
+**Steps and cost:**
+1. Colab CPU: download `data/` (6.75 GB), cut the crops, save 20 per class as a picture sheet for a look by eye next to ours (up to an hour). Code into `src/coralid/` (cutting, mapping, combination rule, with tests) and this folder.
+2. Colab T4 (about an hour): BioCLIP-FT and DINOv2-L embeddings of the CoralscapesV2 crops. **The lead is asked before this run.**
+3. Colab CPU: train, R1, apply the rule to our 16,080 crops, draw the R2 sample.
+4. The lead's pair choices (review page with the `db` capability declared first); R2, then R3.
 
-1. Part A (code + tests, minutes), its share of group answers on the full run (Colab CPU).
-2. Check V2's `data/` size; cut 20 V2 crops of each class and compare with ours by eye (CPU).
-3. Draw and freeze the 120-crop sample; the lead labels it.
-4. Train (T4), apply R1-R3, score once.
+## Option 2: full-resolution patches (outline; its design will be fixed before it runs)
+
+The massive genera differ in corallite size and shape, which a crop shrunk to 224 px loses. BioCLIP scores several 224 px patches cut at full resolution inside each mask, and the patch probabilities are averaged. No training. Applies to crops whose answer is one of the massive or lobophylliid genera. Needs a GPU run and a test that does not rest on Assaf's seen rows (to be designed).
+
+## Option 3: ReefNet patches (outline)
+
+ReefNet's public genus point labels (about 925k, 76 CoralNet sources plus Al-Wajh) include the massive genera. BioCLIP-FT was already fine-tuned on them, so the new signal would be a classifier on DINOv2-L features trained on ReefNet point patches, tested on held-out ReefNet sources. Point patches, not colony crops, and mostly not Red Sea.

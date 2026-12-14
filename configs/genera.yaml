@@ -41,12 +41,16 @@ label_sets:
 merges:
   Favia: Dipsastraea
 
-# Look-alikes answered as a group when the model can't separate them: the group is given when
-# the top genus is in it and leads the next member by less than group_cutoff (fixed 2026-12-07).
+# Look-alikes the model can't separate: a close call is a top genus in a group that leads the
+# group's next member by less than group_cutoff (fixed 2026-12-07).
 groups:
   massive: [Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea]
   lobophylliid: [Acanthastrea, Lobophyllia]
 group_cutoff: 0.10
+# What a close call gives (decided 2026-12-14 by the lead: the output must be a genus): "flag"
+# keeps the genus as the answer and sets `uncertain = True` and `uncertain_group` to the group's
+# name; "answer" (the rule of 2026-12-07) answers the group name instead.
+group_mode: flag
 
 # Genera whose answers are mostly wrong on random crops, flagged in every output (decided
 # 2026-12-14 from the blind check, docs/experiments/2026-12-13_blind_check/): usable living hard

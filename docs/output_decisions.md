@@ -7,11 +7,11 @@ The decisions on what a crop's answer is, after the 20-genus zero-shot baseline,
 | Step | What it does | Status | Code | Evidence |
 |---|---|---|---|---|
 | 1. Merge | Favia's probability is added to Dipsastraea's | adopted 2026-12-07 | `coralid.postprocess.merge_genera`, `configs/genera.yaml` `merges` | `handoff_2026-12-11.md` |
-| 2. Groups | look-alikes answered as a group when the lead inside the group is under 0.10 | adopted 2026-12-07 | `add_group_answer`, `groups`, `group_cutoff` | `handoff_2026-12-11.md` |
+| 2. Close calls flagged | when the top genus is in a look-alike group and leads the group's next member by under 0.10, the answer **stays the genus** and `uncertain = True`, `uncertain_group` = the group (until 2026-12-14 the group name was the answer) | **changed 2026-12-14** (lead: the output must be a genus) | `add_group_answer(mode="flag")`, `genera.yaml` `groups`, `group_cutoff`, `group_mode: flag` | `handoff_2026-12-11.md`; `experiments/2026-12-14_classification_plan/` |
 | 3. Gatekeeper | one classifier decides which crops get a genus answer; the rest answer `not_coral` (not living hard coral: dead or soft coral, clam, rock) or "unidentifiable" (too blurred); it answers 70.9% of the run | **adopted 2026-12-14** | `coralid.gatekeeper`; scores from [`experiments/2026-12-14_usable_classifier/train_usable.py`](experiments/2026-12-14_usable_classifier/train_usable.py) into `<reports>/usable_classifier_2026-12-14/usable_scores.parquet` | below |
 | 4. Low-reliability flag | answers Pavona, Montipora, Echinopora, Leptastrea carry `low_reliability = True`; the answer itself is kept | **adopted 2026-12-14** | `coralid.postprocess.mark_low_reliability` (applied by `finalize`), `low_reliability_share`; `genera.yaml` `low_reliability` | below |
 
-Notebook 02's expert and mix cell reports every variant: the baseline, merged + groups, the two superseded steps (non-coral call, blur routing) and the gatekeeper, with the share of answers on low-reliability genera.
+Notebook 02's expert and mix cell reports every variant: the baseline, merged + groups (close calls now flagged, not answered as a group), the two superseded steps (non-coral call, blur routing) and the gatekeeper, with the share of answers on low-reliability genera.
 
 **Superseded 2026-12-14, kept in the package for comparison:** the non-coral call (`coralid.noncoral`, DinoVdeau margin > 0.58) and blur routing (`coralid.focus.route_blurred`, `lap_norm_224` < 0.055). Their evidence is kept below.
 
