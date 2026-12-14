@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .gk div{border-radius:8px;padding:6px 8px;font-size:14px}
 .gk .y{background:var(--yes)}.gk .x{background:var(--no)}
 .gk b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.8}
-.cl{font-size:14px;border:1px dashed var(--line);border-radius:8px;padding:6px 8px}
+.cl{font-size:14px;border:2px solid #7a5ea8;background:light-dark(#efe9f8,#2a2238);border-radius:8px;padding:6px 8px}.cl b.h{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.8}.cl span{display:block}
 .id{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 dialog{border:none;padding:0;background:#000;max-width:96vw;max-height:96vh}dialog img{max-width:96vw;max-height:96vh;display:block}
 dialog::backdrop{background:rgb(0 0 0/.8)}
@@ -41,7 +41,7 @@ dialog::backdrop{background:rgb(0 0 0/.8)}
 </style></head><body>
 <header class="top">
 <h1>What each gatekeeper answers</h1>
-<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The dashed box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it. <b>Your call</b> on each card and the conclusion box below save as you go.</p>
+<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The purple box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it. <b>Your call</b> on each card and the conclusion box below save as you go.</p>
 </header>
 <div class="cbox"><label class="q" for="concl">Your overall conclusion</label><textarea id="concl" placeholder="What do the disagreements show? Which gatekeeper would you keep, and why?"></textarea></div>
 <div class="bar"><div class="in"><span id="tabs" style="display:contents"></span><button id="copy">Copy my answers</button><span id="status">Connecting…</span></div></div>
@@ -82,8 +82,8 @@ function card(d, i) {
     '<figure><img loading="lazy" src="img/' + esc(d.key) + '_c.jpg" alt="Crop ' + (i + 1) + ', with surroundings"><figcaption>With surroundings</figcaption></figure></div>' +
     '<div class="gk"><div class="' + (d.pipe ? "y" : "x") + '"><b>Current pipeline</b>' + (d.pipe ? "Answers: " + esc(d.genus) : "Sets aside") + '</div>' +
     '<div class="' + (d.clf ? "y" : "x") + '"><b>Classifier</b>' + (d.clf ? "Answers" : "Sets aside") + ' · P(usable) ' + d.pu.toFixed(2) + '<br>most likely ' + esc(R[d.reason] || d.reason) + '</div></div>' +
-    '<div class="cl">Claude subagents: <b>' + esc(W[d.cw] || d.cw) + '</b>, ' + esc(S[d.cs] || d.cs) + ', ' + esc(F[d.cf] || d.cf) + (d.cn ? ' – ' + esc(d.cn) : '') + '</div>' +
-    '<div class="q">Your call</div><div class="mine">' + CALL.map(([v, t]) => '<button data-v="' + v + '" aria-pressed="' + (m.call === v) + '">' + esc(t) + '</button>').join("") + '</div>' +
+    '<div class="cl"><b class="h">Claude subagents say</b><span>What: <b>' + esc(W[d.cw] || d.cw) + '</b></span><span>Sharpness: <b>' + esc(S[d.cs] || d.cs) + '</b></span><span>Mask: <b>' + esc(F[d.cf] || d.cf) + '</b></span>' + (d.cn ? '<span>Note: ' + esc(d.cn) + '</span>' : '') + '</div>' +
+    '<div class="q">Your call (leave blank if you agree with the subagents)</div><div class="mine">' + CALL.map(([v, t]) => '<button data-v="' + v + '" aria-pressed="' + (m.call === v) + '">' + esc(t) + '</button>').join("") + '</div>' +
     '<div class="mine fit">' + FIT.map(([v, t]) => '<button data-f="' + v + '" aria-pressed="' + (m.fit === v) + '">' + esc(t) + '</button>').join("") + '</div>' +
     '<input class="note" placeholder="Note (optional)" value="' + esc(m.note || "") + '">' +
     '<div class="id">#' + (i + 1) + ' · ' + esc(d.uid) + ' · genus ' + esc(d.genus) + ' (BioCLIP confidence ' + d.conf.toFixed(2) + ')</div></article>';
