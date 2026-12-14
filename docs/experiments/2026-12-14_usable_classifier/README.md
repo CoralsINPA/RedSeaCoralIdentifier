@@ -58,3 +58,5 @@ These AUCs are out-of-fold on the training labels, whose classes are mixed by th
 Review page: `test_page.html` (published as a private artifact, database declared before labelling). Second labeller: four Claude subagents, 50 crops each, rubric `subagent_rubric.md`.
 
 Labels and rule 3: pending.
+
+**Change of plan (2026-12-14, before any lead label on the test).** The lead judged a third full pass (after 200 + 120 crops) too tiring and asked to see both gatekeepers' decisions on all 200 test crops, and where they disagree, before labelling anything. A read-only view was published for that (both decisions, the classifier's P(usable) and most likely class, the genus, and the subagents' labels). From then on the lead's labels on these crops are not blind, so rule 3 as fixed above cannot be run on them; any result from this set is descriptive. Descriptive split by the subagents' labels (usable = hard coral, not blurred), computed after the lead had the view: both answer 125 (86 usable), pipeline only 29 (1), classifier only 23 (6), neither 23 (1); usable among answers: pipeline 56.5% of 154, classifier 62.2% of 148.

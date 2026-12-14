@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Usable-crop test: what each gatekeeper answers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Read-only view of the 200 test crops with both gatekeepers' decisions and the Claude subagents' labels. Loads data.json and img/. */
+:root{color-scheme:light dark;--bg:light-dark(#f3eee4,#0e1719);--card:light-dark(#fffdf8,#162225);--ink:light-dark(#17262a,#e7efee);--mute:light-dark(#5b6b6e,#94a6a8);--line:light-dark(#ddd4c4,#26373a);--teal:#127475;--acc:#e4572e;--yes:light-dark(#d7efe6,#123a33);--no:light-dark(#f6dcd3,#46231a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;margin:0;font-size:clamp(28px,4vw,44px)}
+button{font:inherit;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{padding:28px max(5vw,16px) 10px;max-width:1240px;margin:auto}
+.top p{max-width:76ch;color:var(--mute);margin:10px 0 0}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar .n{font-variant-numeric:tabular-nums;opacity:.75;margin-left:4px}
+.grid{max-width:1240px;margin:auto;padding:18px max(5vw,16px) 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card.dis{border-color:var(--acc);border-width:2px}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pics figure{margin:0}.pics img{width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px;display:block;cursor:zoom-in}
+.pics figcaption{font-size:13px;color:var(--mute)}
+.gk{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gk div{border-radius:8px;padding:6px 8px;font-size:14px}
+.gk .y{background:var(--yes)}.gk .x{background:var(--no)}
+.gk b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.8}
+.cl{font-size:14px;border:1px dashed var(--line);border-radius:8px;padding:6px 8px}
+.id{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+dialog{border:none;padding:0;background:#000;max-width:96vw;max-height:96vh}dialog img{max-width:96vw;max-height:96vh;display:block}
+dialog::backdrop{background:rgb(0 0 0/.8)}
+</style></head><body>
+<header class="top">
+<h1>What each gatekeeper answers</h1>
+<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The dashed box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it.</p>
+</header>
+<div class="bar"><div class="in" id="tabs"></div></div>
+<main class="grid" id="grid"></main>
+<dialog id="zoom"><img alt=""></dialog>
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const W = {hard:"Hard coral",soft:"Soft coral",dead:"Dead coral",clam:"Giant clam",other:"Other",unsure:"Can't tell"};
+const S = {sharp:"sharp",soft:"a bit soft",blurred:"too blurred"};
+const F = {yes:"mask fits",partly:"mask fits partly",no:"mask does not fit"};
+const R = {usable:"usable",non_usable:"not usable (not living hard coral)",blurred:"blurred"};
+const TABS = [
+  ["all","All", d => true],
+  ["dis","Disagree", d => d.pipe !== d.clf],
+  ["pipe","Only pipeline answers", d => d.pipe && !d.clf],
+  ["clf","Only classifier answers", d => !d.pipe && d.clf],
+  ["both","Both answer", d => d.pipe && d.clf],
+  ["none","Neither answers", d => !d.pipe && !d.clf],
+];
+let D = [], tab = "all";
+const grid = document.getElementById("grid"), tabs = document.getElementById("tabs");
+function card(d, i) {
+  const dis = d.pipe !== d.clf;
+  return '<article class="card' + (dis ? " dis" : "") + '">' +
+    '<div class="pics"><figure><img loading="lazy" src="img/' + esc(d.key) + '_m.jpg" alt="Crop ' + (i + 1) + ', masked"><figcaption>As the model sees it</figcaption></figure>' +
+    '<figure><img loading="lazy" src="img/' + esc(d.key) + '_c.jpg" alt="Crop ' + (i + 1) + ', with surroundings"><figcaption>With surroundings</figcaption></figure></div>' +
+    '<div class="gk"><div class="' + (d.pipe ? "y" : "x") + '"><b>Current pipeline</b>' + (d.pipe ? "Answers: " + esc(d.genus) : "Sets aside") + '</div>' +
+    '<div class="' + (d.clf ? "y" : "x") + '"><b>Classifier</b>' + (d.clf ? "Answers" : "Sets aside") + ' · P(usable) ' + d.pu.toFixed(2) + '<br>most likely ' + esc(R[d.reason] || d.reason) + '</div></div>' +
+    '<div class="cl">Claude subagents: <b>' + esc(W[d.cw] || d.cw) + '</b>, ' + esc(S[d.cs] || d.cs) + ', ' + esc(F[d.cf] || d.cf) + (d.cn ? ' – ' + esc(d.cn) : '') + '</div>' +
+    '<div class="id">#' + (i + 1) + ' · ' + esc(d.uid) + ' · genus ' + esc(d.genus) + ' (BioCLIP confidence ' + d.conf.toFixed(2) + ')</div></article>';
+}
+function render() {
+  const f = TABS.find(t => t[0] === tab)[2];
+  grid.innerHTML = D.map((d, i) => [d, i]).filter(([d]) => f(d)).map(([d, i]) => card(d, i)).join("");
+  tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === tab));
+}
+tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; render(); });
+grid.addEventListener("click", e => { const img = e.target.closest(".pics img"); if (!img) return; const z = document.getElementById("zoom"); z.querySelector("img").src = img.src; z.querySelector("img").alt = img.alt; z.showModal(); });
+document.getElementById("zoom").addEventListener("click", e => e.currentTarget.close());
+(async () => {
+  try { D = await (await fetch("data.json")).json(); } catch (e) { grid.textContent = "Could not load the crops"; return; }
+  tabs.innerHTML = TABS.map(([k, t, f]) => '<button data-t="' + k + '">' + esc(t) + '<span class="n">' + D.filter(f).length + '</span></button>').join("");
+  render();
+})();
+}
+</script>
+</body></html>
