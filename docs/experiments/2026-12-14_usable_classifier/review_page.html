@@ -64,6 +64,7 @@ const TABS = [
 ];
 let D = [], tab = "all", mine = {}, db = null;
 const LS = "gatekeeper-review-v1";
+const FIT = [["yes","Mask fits"],["partly","Partly"],["no","Doesn't fit"]];
 const CALL = [["usable","Usable coral"],["not_coral","Not living hard coral"],["blurred","Too blurred"],["unsure","Can't tell"]];
 try { mine = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) {}
 const setStatus = t => { document.getElementById("status").textContent = t; };
@@ -83,6 +84,7 @@ function card(d, i) {
     '<div class="' + (d.clf ? "y" : "x") + '"><b>Classifier</b>' + (d.clf ? "Answers" : "Sets aside") + ' · P(usable) ' + d.pu.toFixed(2) + '<br>most likely ' + esc(R[d.reason] || d.reason) + '</div></div>' +
     '<div class="cl">Claude subagents: <b>' + esc(W[d.cw] || d.cw) + '</b>, ' + esc(S[d.cs] || d.cs) + ', ' + esc(F[d.cf] || d.cf) + (d.cn ? ' – ' + esc(d.cn) : '') + '</div>' +
     '<div class="q">Your call</div><div class="mine">' + CALL.map(([v, t]) => '<button data-v="' + v + '" aria-pressed="' + (m.call === v) + '">' + esc(t) + '</button>').join("") + '</div>' +
+    '<div class="mine fit">' + FIT.map(([v, t]) => '<button data-f="' + v + '" aria-pressed="' + (m.fit === v) + '">' + esc(t) + '</button>').join("") + '</div>' +
     '<input class="note" placeholder="Note (optional)" value="' + esc(m.note || "") + '">' +
     '<div class="id">#' + (i + 1) + ' · ' + esc(d.uid) + ' · genus ' + esc(d.genus) + ' (BioCLIP confidence ' + d.conf.toFixed(2) + ')</div></article>';
 }
@@ -97,7 +99,7 @@ tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (
 grid.addEventListener("click", e => {
   const b = e.target.closest(".mine button"); if (!b) return;
   const el = b.closest(".card"), k = el.dataset.key;
-  mine[k] = { ...(mine[k] || {}), call: b.dataset.v };
+  mine[k] = b.dataset.f ? { ...(mine[k] || {}), fit: b.dataset.f } : { ...(mine[k] || {}), call: b.dataset.v };
   b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
   el.classList.add("mark"); save(k); render();
 });
@@ -107,7 +109,7 @@ concl.value = (mine._conclusion && mine._conclusion.text) || "";
 concl.addEventListener("change", () => { mine._conclusion = { ...(mine._conclusion || {}), text: concl.value }; save("_conclusion"); });
 document.getElementById("copy").addEventListener("click", async () => {
   const q = v => '"' + String(v || "").replace(/"/g, '""') + '"';
-  const rows = ["uid,pipeline_answers,classifier_answers,my_call,note"].concat(D.filter(d => mine[d.key]).map(d => [d.uid, d.pipe, d.clf, mine[d.key].call || "", q(mine[d.key].note)].join(",")));
+  const rows = ["uid,pipeline_answers,classifier_answers,my_call,my_fit,note"].concat(D.filter(d => mine[d.key]).map(d => [d.uid, d.pipe, d.clf, mine[d.key].call || "", mine[d.key].fit || "", q(mine[d.key].note)].join(",")));
   rows.push("", "conclusion," + q(concl.value));
   try { await navigator.clipboard.writeText(rows.join("\n")); setStatus("Copied"); } catch (e) { setStatus("Copy was blocked"); }
 });
