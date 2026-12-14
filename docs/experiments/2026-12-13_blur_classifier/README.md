@@ -24,7 +24,14 @@
 | File | What |
 |---|---|
 | `train_blur.py` | Colab cell (CPU): the design and rules above; writes `<reports>/blur_classifier_<date>/` (`summary.txt`, `oof_scores.csv`, and `blur_scores.parquet` if a score is chosen) |
+| `freeze_exploratory.py` | Colab cell, run after the result and before any blind-check label: freezes M2's and M3's deployed scores and lines (`exploratory_scores.parquet`, `exploratory_lines.json`) so the blind check can test them; not part of the rules |
 
-## Results
+## Results (2026-12-13, Colab CPU, about 8 min)
 
-Not run yet.
+Out-of-fold weighted AUC (too blurred or can't tell vs keep), bootstrap 90%: B0 `lap_norm_224` 0.688 (0.591-0.790); B1 1 − confidence 0.638 (0.524-0.741); M1 BioCLIP 0.571 (0.453-0.685); **M2 DINOv2-L 0.784 (0.694-0.870)**; M3 both + lap 0.774 (0.682-0.865). Median C 0.0032 for all three.
+
+**Rule 1: nothing chosen.** M2 vs B0 +0.095 (paired interval -0.020 to +0.210), vs B1 +0.145 (+0.001 to +0.308); B1 vs B0 -0.050. Rule 2 lines (for the record): B0 flags 8.4% of the run and catches 17% of too-blurred crops; M2 flags 16.3% and catches 44%; M3 13.2% and 35%.
+
+**Exploratory test on the blind check** (fresh crops, labelled after the scores were frozen): M2 0.819 vs `lap_norm_224` 0.773 (+0.046, -0.019 to +0.112); at its line M2 catches 33% of positives for 5% of the rest. Consistent with the audit, still not clear of zero.
+
+**Reading.** BioCLIP's embeddings carry little blur signal (it was fine-tuned to ignore image quality); DINOv2's carry more than the Laplacian measure, by about 0.05-0.10 AUC on two samples, which neither sample can confirm alone. Blur routing stays as it is (0.055, provisional); the lead decides between switching it off, keeping it, or pooling both labelled samples (320 crops) for one more fit with a fresh test.

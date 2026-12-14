@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blind check: what is it, and is it sharp?</title>
+<meta name="claude:search" content="A blind review sheet for underwater reef photo crops. Each card shows a masked crop and its surroundings; the reviewer taps what the object is and whether it is sharp enough to name the coral genus. Answers save as you go, with a later side-by-side comparison against a second labeller.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* Blind review sheet: crops large, two one-click questions, nothing from any model shown.
@@ -131,6 +132,8 @@ document.getElementById("copy").addEventListener("click", async () => {
     const snap = await d.collection("check").get();
     clearTimeout(timer); db = d;
     for (const doc of snap.docs) ans[doc.id] = { ...doc.data(), ...(ans[doc.id] || {}) };
+    const have = new Set(snap.docs.map(x => x.id));
+    for (const it of ITEMS) if (ans[it.key] && !have.has(it.key)) { try { await d.doc("check/" + it.key).set({ ...ans[it.key], uid: it.uid }); } catch (e) {} }
     try { localStorage.setItem(LS, JSON.stringify(ans)); } catch (e) {}
     render(); setStatus("Saving to the page");
   } catch (e) { clearTimeout(timer); setStatus("Saving in this browser only"); }

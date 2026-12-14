@@ -4,7 +4,7 @@
 
 **Decided by the lead (2026-12-13):** 150 answered + 50 not_coral crops; the output checked is merged+groups with the non-coral call (provisionally adopted) and **without** blur routing (the blur decision is open); the second labeller is Claude subagents.
 
-**Status.** Design fixed before any crop was drawn.
+**Status.** Done 2026-12-14: the lead labelled all 200 crops blind; results below. The side-by-side pass is optional and has not been done (no answer changed).
 
 ## Design (fixed before any crop was drawn)
 
@@ -29,7 +29,16 @@
 | `build_check.py` | Colab cell (CPU): pool, sample, images; writes `<reports>/blind_check_<date>/check.zip` and `items.parquet` |
 | `check_page.html` | the blind review page (a copy of the audit page with its own collection `check`); its side-by-side mode appears once `model.json` is beside it and every crop is answered |
 | `analyse_check.py` | the analysis above (run locally on the Drive files and the two answer sets) |
+| `answers_lead.csv`, `answers_model.csv` | the lead's blind answers (copied from the page) and the subagents' (with confidence and a note) |
+| `analysis_output.txt` | the script's output (blur part with the frozen M2 score) |
 
-## Results
+## Results (2026-12-14)
 
-Not labelled yet.
+Sample: 227 photos excluded; pool 13,233 crops on 1,482 photos (10,574 answered, 2,659 not_coral); 150 + 50 drawn (weights 70.5 and 53.2). Files on Drive: `<reports>/blind_check_2026-12-13/`; the page db was not declared while the lead labelled (an oversight), so her answers were copied from the page and are `answers_lead.csv`.
+
+1. **Precision of the output: 54.7% (90% 48.0-61.3%)** of answered crops are usable living hard coral (60.0% hard coral, 26.7% dead, 12.0% can't tell, 1.3% other; 15.3% too blurred). Without the non-coral call the same measure over all crops is 49.7%, so the call adds **+5.0 points**, as the audit projected (+5.6, from a lower level: 41% to 47%). Blur routing at 0.055 on top: 56.6%, answering 90.7% of these crops.
+2. **What the non-coral call removes:** of the not_coral crops, 46% are non-coral (44% dead, 2% other; 90% 34-58%), **36% living hard coral**, 18% can't tell. So **13% of the run's living hard coral (12% of the usable) is answered not_coral**, against the at-most-5% the audit rule aimed for. The flag is right less than half the time it fires.
+3. **Agreement with the subagents:** what: raw 59%, kappa 0.40 (coral / non-coral / can't tell: 78%, 0.62); sharp: raw 64%, kappa 0.42 (too blurred vs not: 82%, 0.49). The largest systematic difference: what the lead calls dead coral the subagents often call other (29 of 62), and they call 31 of her "a bit soft" crops too blurred.
+4. **Blur, exploratory** (the frozen M2 score, `../2026-12-13_blur_classifier/freeze_exploratory.py`; no score was chosen by the rules): weighted AUC M2 0.819 vs `lap_norm_224` 0.773 (difference +0.046, bootstrap 90% -0.019 to +0.112; M3 0.830). At its fixed line M2 flags 12.3% of the run and catches 33% of positives while flagging 5% of the rest (the budget held on fresh crops); `lap_norm_224` at 0.055 catches 27% for 5.3%, at its own audit line 20% for 3.9%.
+
+**Reading.** The output is better than the audit suggested (55% usable vs a projected 47%) and the non-coral call does raise it by about 5 points. But it costs more real coral than designed: about one in eight living hard corals is set aside, because on these blind labels a large share of what DinoVdeau calls non-coral is living coral. M2 is again somewhat better than `lap_norm_224` at finding blurred crops, but on 200 fresh crops the gain is again not clear of zero. Labels: one non-expert (the lead), agreement with the model moderate.
