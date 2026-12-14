@@ -62,7 +62,7 @@ const TABS = [
   ["both","Both answer", d => d.pipe && d.clf],
   ["none","Neither answers", d => !d.pipe && !d.clf],
 ];
-let D = [], tab = "all", mine = {}, db = null;
+let D = [], tab = "dis", mine = {}, db = null;
 const LS = "gatekeeper-review-v1";
 const FIT = [["yes","Mask fits"],["partly","Partly"],["no","Doesn't fit"]];
 const CALL = [["usable","Usable coral"],["not_coral","Not living hard coral"],["blurred","Too blurred"],["unsure","Can't tell"]];
