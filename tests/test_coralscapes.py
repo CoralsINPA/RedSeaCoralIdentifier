@@ -1,0 +1,93 @@
+import numpy as np
+import pandas as pd
+
+from coralid.coralscapes import (
+    class_rule,
+    colony_components,
+    combine,
+    min_native_area,
+    used_classes,
+)
+from coralid.genera import load_genera
+from coralid.masks import decode_rle
+
+
+def test_mapping_follows_the_design_and_names_only_real_genera():
+    hard20 = set(load_genera().genera("hard20"))
+    assert class_rule("porites alive").genera == ("Porites",)
+    assert class_rule("Lobophylliidae alive").genera == ("Acanthastrea", "Lobophyllia")
+    assert class_rule("xeniidae alive").kind == "soft"
+    assert class_rule("massive alive").kind == "free"
+    assert class_rule("porites dead") is None and class_rule("sand") is None
+    for name in ("porites alive", "pavona alive", "millepora", "table acropora alive"):
+        assert set(class_rule(name).genera) <= hard20
+
+
+def test_used_classes_keeps_living_coral_only():
+    ids = {1: "sand", 2: "porites alive", 3: "porites dead", 4: "massive alive"}
+    assert used_classes(ids) == {2: "porites alive", 4: "massive alive"}
+
+
+def test_area_floor_scales_to_the_2560_frame():
+    assert np.isclose(min_native_area((1024, 2048)), 25_000 / 1.25**2)
+
+
+def test_components_split_regions_and_drop_small_ones():
+    label = np.zeros((1024, 2048), dtype=np.uint8)
+    label[0:200, 0:200] = 2  # 40,000 px: kept
+    label[400:600, 400:600] = 2  # a second region of the same class: kept apart
+    label[900:950, 900:950] = 2  # 2,500 px: below the floor
+    label[0:300, 1000:1300] = 3  # unused class
+    comps = colony_components(label, {2: "porites alive"})
+    assert [c["area"] for c in comps] == [40_000, 40_000]
+    assert comps[1]["bbox"] == [400, 400, 200, 200]
+    assert decode_rle(comps[0]["rle"]).sum() == 40_000
+
+
+def test_combine_restricts_bioclip_to_the_allowed_genera():
+    probs = pd.DataFrame(
+        {
+            "Dipsastraea": [0.6, 0.6, 0.6, 0.6, 0.6],
+            "Porites": [0.1, 0.1, 0.1, 0.1, 0.1],
+            "Acanthastrea": [0.1, 0.1, 0.1, 0.1, 0.1],
+            "Lobophyllia": [0.2, 0.2, 0.2, 0.2, 0.2],
+        }
+    )
+    answer = pd.Series(["Dipsastraea"] * 4 + ["not_coral"])
+    cs_class = pd.Series(
+        [
+            "porites alive",
+            "porites alive",
+            "lobophylliidae alive",
+            "xeniidae alive",
+            "porites alive",
+        ]
+    )
+    cs_p = pd.Series([0.9, 0.4, 0.7, 0.8, 0.9])
+    out = combine(probs, answer, cs_class, cs_p)
+    assert list(out["answer"]) == [
+        "Porites",
+        "Dipsastraea",
+        "Lobophyllia",
+        "not_coral",
+        "not_coral",
+    ]
+    assert list(out["answer_source"]) == [
+        "coralscapes",
+        "bioclip",
+        "coralscapes",
+        "coralscapes",
+        "bioclip",
+    ]
+
+
+def test_combine_leaves_free_classes_and_agreeing_answers_alone():
+    probs = pd.DataFrame({"Porites": [0.9, 0.9], "Pavona": [0.1, 0.1]})
+    out = combine(
+        probs,
+        pd.Series(["Porites", "Porites"]),
+        pd.Series(["massive alive", "porites alive"]),
+        pd.Series([0.99, 0.99]),
+    )
+    assert list(out["answer"]) == ["Porites", "Porites"]
+    assert set(out["answer_source"]) == {"bioclip"}

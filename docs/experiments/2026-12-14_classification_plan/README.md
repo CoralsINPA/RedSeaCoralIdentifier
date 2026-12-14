@@ -36,7 +36,9 @@ The table is the mapping; it is not changed after training. Classes with no cons
 
 **Crops:** one crop per connected polygon of a living class, at least 25,000 px after scaling the frame's long side to 2560 (our area filter), cut exactly like ours: the masked crop for BioCLIP-FT, the masked square for DINOv2-L, the same models and settings as our stored embeddings.
 
-**Classifier:** multinomial logistic regression (class-balanced, L2, C from {0.1, 1, 10} by grouped cross-validation on the train sites) on three inputs: BioCLIP-FT 512-d, DINOv2-L 1024-d, both.
+**Classifier:** multinomial logistic regression (class-balanced, L2) on three inputs: BioCLIP-FT 512-d, DINOv2-L 1024-d, both. C from {0.1, 1, 10}, chosen together with the input on the validation split (R1).
+
+*Amendment 2026-12-14, before any training or download:* the design first said C by cross-validation grouped by site within the train split, but CoralscapesV2 has no site column (only its train / validation / test splits, which hold different sites), so C is chosen on the validation split.
 
 **Combination rule (applied after the gatekeeper and the Favia merge):** let `c` be the classifier's top class and `p` its probability.
 1. If `p >= 0.5` and `c` allows a set of genera: the answer is BioCLIP's highest-probability genus **within that set** (for a one-genus class, that genus). It may equal BioCLIP's own answer.
@@ -46,7 +48,7 @@ The table is the mapping; it is not changed after training. Classes with no cons
 Every output keeps `coralscapes_class`, `coralscapes_p` and `answer_source` (`bioclip` or `coralscapes`). The close-call flag and the low-reliability flag are recomputed on the final answer.
 
 **Rules (fixed now, before any training or labelling):**
-- **R1, model:** the input with the highest macro-F1 on CoralscapesV2's validation sites. Its test-site macro-F1 and per-class recall are reported once.
+- **R1, model:** the input and C with the highest macro-F1 on CoralscapesV2's validation split (its own sites). Its test-site macro-F1 and per-class recall are reported once.
 - **R2, does it work on our photos?** Scored on the crops whose answer the rule changes (the crops that decide the question), drawn after R1, before anyone looks at them:
   - up to 100 changed crops on photos nobody labelled before, at most 25 per new genus (or `not_coral`), one per photo, seed 20261214;
   - each shown as a pair choice: the crop, and the two candidate answers (BioCLIP's genus and the rule's) in random order, each illustrated by 6 reference crops. The references come from CoralscapesV2 for its classes and from our own crops that BioCLIP names with confidence 0.95 or more otherwise. The lead picks A, B, neither or can't tell, without knowing which model proposed which;
