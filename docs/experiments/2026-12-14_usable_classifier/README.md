@@ -31,8 +31,30 @@ Caveat: these looks were on labels that are also training data, so they influenc
 |---|---|
 | `train_usable.py` | Colab cell (CPU): rules 1 and 2; writes `<reports>/usable_classifier_<date>/` (`summary.txt`, `oof_scores.csv`, `usable_scores.parquet` with the score, the three class probabilities and the answer flag of every crop, `line.json`) |
 | `analyse_test.py` | rule 3 on the labelled test (run locally on `items.parquet` and the answers) |
+| `test_page.html` | the review page (three questions; compare mode shows the subagents' answers after the blind pass) |
+| `subagent_rubric.md` | the subagents' instructions |
 | `build_test.py` | Colab cell (CPU), run after `train_usable.py`: the fresh test sample; writes `<reports>/usable_test_<date>/` (`test.zip`, `items.parquet`) |
 
 ## Results
 
-Not run yet.
+### Training (rules 1 and 2), run 2026-12-14 in Colab (CPU), `<reports>/usable_classifier_2026-12-14/`
+
+Labels: 320 crops; usable 143 (blind 97, audit 46), non-usable 71 (53, 18), blurred 106 (50, 56).
+
+| Candidate | OOF AUC, not usable vs usable | Blind-check crops only | Median C |
+|---|---|---|---|
+| U0 (37 cheap inputs) | 0.849 | 0.856 | 0.032 |
+| U1 (DINOv2-L, 1024-d) | 0.940 | 0.945 | 0.0032 |
+| U2 (both) | 0.940 | 0.943 | 0.0032 |
+
+Rule 1 chose U2 (higher in the fourth decimal; U1 and U2 are equal for practical purposes). Rule 2: line 0.8929 on P(not usable), answering 70.9% of the 16,080 crops; set-aside crops by most likely reason: non-usable 2,574, blurred 2,105.
+
+These AUCs are out-of-fold on the training labels, whose classes are mixed by the sampling of two earlier checks; the adoption decision is the test (rule 3).
+
+### Test sample, drawn 2026-12-14 after the model was frozen, `<reports>/usable_test_2026-12-14/`
+
+427 photos excluded; pool 11,156 crops on 1,282 photos; 200 crops picked (one per photo). On the sample the adopted pipeline answers 77% and the classifier 74% (both 125, pipeline only 29, classifier only 23, neither 23). Note on the draw: the code shuffles crops and keeps the first crop of each photo, so a photo's chance of entering grows with its crop count, and within a photo each crop is equally likely; this is close to, but not exactly, uniform over crops. The analysis weights every crop equally, as fixed in the design.
+
+Review page: `test_page.html` (published as a private artifact, database declared before labelling). Second labeller: four Claude subagents, 50 crops each, rubric `subagent_rubric.md`.
+
+Labels and rule 3: pending.
