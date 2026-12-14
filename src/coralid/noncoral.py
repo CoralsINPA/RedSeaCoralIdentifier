@@ -15,6 +15,9 @@ Assaf's set afterwards: 1 of 54 hard corals above it (also blur-flagged), 9 of 1
 
 Apply it before blur routing (`coralid.focus.route_blurred`): a blurred crop then answers
 "unidentifiable", since a blurry coral is not evidence of a non-coral.
+
+Since 2026-12-14 the gatekeeper (`coralid.gatekeeper`) replaces this call and blur routing;
+both are kept for comparison. The DinoVdeau head scores are among the gatekeeper's inputs.
 """
 
 from __future__ import annotations

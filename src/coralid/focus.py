@@ -20,6 +20,9 @@ out): `lap_norm_224`, AUC 0.79. At a cost of 2 of 54 hard corals it catches only
 crops and flags about 12% of crops, more on smooth genera (Millepora, Porites), so it routes
 crops to "unidentifiable" (`route_blurred`) rather than removing them; only the extreme tail
 (below `DROP_BELOW`, about 1% of crops, all heavily out of focus) is dropped.
+
+Since 2026-12-14 the gatekeeper (`coralid.gatekeeper`) decides which crops are answered;
+`route_blurred` is kept for comparison. `lap_norm_224` is one of the gatekeeper's inputs.
 """
 
 from __future__ import annotations
