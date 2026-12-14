@@ -1,30 +1,17 @@
 # Red Sea Coral Identifier
 
-Identify the genus of individual corals in Red Sea reef photos. The pipeline cuts each coral out of a reef photo (segmentation), drops bad cut-outs (filters), names its genus (classification) and checks the result against an expert (evaluation).
+Identify the genus of individual corals in Red Sea reef photos. The pipeline cuts each coral out of a reef photo (segmentation), drops bad cut-outs (filters), names its genus (classification), decides which crops are worth answering (the gatekeeper) and checks the result against an expert (evaluation).
 
 **New here? Start with [`ONBOARDING.md`](ONBOARDING.md).** It assumes no computer-vision background and walks you from Drive access to your first notebook run.
 
-## Status (October 2026)
+## Status (December 2026)
 
-- **The original Colab notebooks are now one tested Python package,** `coralid` (`src/coralid/`), driven by thin Colab notebooks and a command line. It was checked end to end on the real data (2026-10-14):
-  - segmentation reproduces the original masks exactly;
-  - the filters keep the same 16,080 crops from 1,714 photos;
-  - the baseline reproduces the expert-set results.
-- **A bug that mis-cut all 221 portrait photos (13%) is fixed.** Every crop is now cut from the right place.
-- **Baseline:** zero-shot fine-tuned BioCLIP, 20 hard-coral genera, all 16,080 crops. On the expert test set it scores **34/51 = 66.7%** (landscape photos).
-- **Clustering with an independent reef model (DinoVdeau) found the main error sources:**
-  - bare substrate is predicted as "Pavona" (34× its survey share);
-  - giant clams are predicted as "Lobophyllia";
-  - brain corals (*Platygyra*) are under-called.
-
-  See [`docs/clustering_results.md`](docs/clustering_results.md).
-- **Next** ([`docs/algorithm_ideas.md`](docs/algorithm_ideas.md), "Proposed plan"):
-  1. expert-confirmed clusters;
-  2. a gate that rejects non-coral;
-  3. a linear probe for the genus;
-  4. a flag where the models disagree;
-  5. a blind expert test set of about 300 crops.
-- **Millepora:** there is no valid precision figure yet. An earlier check was made on a pipeline that is no longer used; `notebooks/03_expert_review.ipynb` redoes it blind on the baseline.
+- **The pipeline is one tested Python package,** `coralid` (`src/coralid/`), driven by thin Colab notebooks and a command line, checked end to end on the real data (October 2026): segmentation reproduces the original masks, the filters keep the same 16,080 crops from 1,714 photos, and a bug that mis-cut all 221 portrait photos is fixed.
+- **Genus:** zero-shot fine-tuned BioCLIP over 20 hard-coral genera, with Favia merged into Dipsastraea and look-alikes answered as a group when the model can't separate them.
+- **Which crops get an answer (December 2026):** about half of all genus answers used to fall on dead coral, rock or blurred crops, and the old blur filter missed blur entirely. One classifier, the **gatekeeper**, now decides which crops are answered. It sets aside about 29% of crops as "not living hard coral" or "too blurred". On 200 fresh crops, 63% of its answers are usable living hard coral, against 56% for the two separate filters it replaced. Answers on Pavona, Montipora, Echinopora and Leptastrea are flagged as low reliability. What is answered and why: [`docs/output_decisions.md`](docs/output_decisions.md).
+- **Expert test set** (Assaf, 51 landscape crops with a genus in the 20): 35 right, 1 set aside, 15 wrong (the October baseline: 34 right, 17 wrong). The 15 errors are clear, living corals misnamed, mostly the look-alike "massive" corals: that is the next problem, classification.
+- **Every attempt, kept or not,** is in [`docs/attempts_log.md`](docs/attempts_log.md); ideas and evidence for what to try next in [`docs/algorithm_ideas.md`](docs/algorithm_ideas.md).
+- **Millepora:** there is no valid precision figure yet. `notebooks/03_expert_review.ipynb` redoes it blind on the baseline.
 
 ## Notebooks
 
@@ -33,7 +20,7 @@ Each notebook runs in Google Colab. Its first cell mounts Drive, downloads this 
 | Notebook | What it does | Runtime |
 |---|---|---|
 | [01 segment and filter](https://colab.research.google.com/github/CoralsINPA/RedSeaCoralIdentifier/blob/main/notebooks/01_segment_and_filter.ipynb) | Which photos lack masks; a check of the real [CoralSCOP](https://github.com/zhengziqiang/CoralSCOP) segmentation on 5 photos; the manifest (one row per mask, with the reason each rejected mask was dropped) and its filter funnel | T4 GPU |
-| [02 zero-shot](https://colab.research.google.com/github/CoralsINPA/RedSeaCoralIdentifier/blob/main/notebooks/02_zero_shot.ipynb) | The 20-genus baseline (predictions and BioCLIP embeddings of every crop) and its reports: the expert set, the genus mix against the survey, both by photo orientation | T4 GPU |
+| [02 zero-shot](https://colab.research.google.com/github/CoralsINPA/RedSeaCoralIdentifier/blob/main/notebooks/02_zero_shot.ipynb) | The 20-genus baseline (predictions and BioCLIP embeddings of every crop) and its reports: the expert set, the genus mix against the survey, both by photo orientation; the post-processing variants (merge, groups, the gatekeeper) on the expert set | T4 GPU |
 | [03 expert review](https://colab.research.google.com/github/CoralsINPA/RedSeaCoralIdentifier/blob/main/notebooks/03_expert_review.ipynb) | The portrait-impact report on the expert set; the blind review sheet (on hold) and its scoring | any |
 | [04 supervised probe](https://colab.research.google.com/github/CoralsINPA/RedSeaCoralIdentifier/blob/main/notebooks/04_supervised_probe.ipynb) | A linear probe on the baseline's embeddings, held-out report only (a template until more labels exist) | any |
 | [05 Millepora](https://colab.research.google.com/github/CoralsINPA/RedSeaCoralIdentifier/blob/main/notebooks/05_millepora.ipynb) | One genus up close on the baseline: counts, confidence bands, crop PDFs, likely misses | any |
@@ -52,7 +39,9 @@ configs/              iou60_sta55_pts32.yaml (all run settings), genera.yaml (th
 notebooks/            the notebooks above; legacy/ = the original notebooks
 tests/                automatic checks on synthetic data (no Drive or GPU needed)
 third_party/CoralSCOP the segmentation model (git submodule)
-docs/                 algorithm_ideas.md, clustering_results.md, exploration_embeddings.md,
+docs/                 output_decisions.md (what the pipeline answers and why), attempts_log.md (every attempt),
+                      algorithm_ideas.md, blur_filter.md, clustering_results.md, exploration_embeddings.md,
+                      experiments/ (one folder per experiment: design, code, results), handoff_<date>.md,
                       organization_plan.md, onboarding_errata.md, agent_memory/ (project history),
                       legacy/ (the original PDF onboarding guide)
 CLAUDE.md             a dense technical map of the code and the Drive (written for AI assistants)

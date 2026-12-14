@@ -15,7 +15,9 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pandas as pd
 
+from coralid.focus import UNIDENTIFIABLE
 from coralid.genera import GeneraConfig, load_genera
+from coralid.noncoral import NOT_CORAL
 from coralid.zero_shot import META_COLUMNS, predictions_table
 
 _DERIVED = ("predicted_genus", "confidence", "runner_up", "margin", "group_or_genus")
@@ -53,18 +55,38 @@ def add_group_answer(
     return out
 
 
+def answered(predictions: pd.DataFrame) -> pd.DataFrame:
+    """The rows that give a genus answer: without "unidentifiable" (blur) and "not_coral" rows.
+
+    Use it before comparing a genus mix with the survey, so set-aside crops do not count.
+    """
+    answer = predictions.get("group_or_genus", predictions["predicted_genus"])
+    return predictions[~answer.isin([UNIDENTIFIABLE, NOT_CORAL])]
+
+
 def grouped_accuracy(joined: pd.DataFrame, groups: Mapping[str, Sequence[str]]) -> dict[str, int]:
-    """Counts over expert rows (`status == "in_set"`): exact genus, right group, wrong."""
+    """Counts over expert rows (`status == "in_set"`).
+
+    `exact_genus`, `right_group`, `unidentifiable` (set aside by blur routing, not a mistake),
+    `not_coral` (a coral the non-coral call set aside: a miss, counted apart from wrong genera),
+    `no_answer` (no prediction left, e.g. removed by blur routing) and `wrong` (the rest).
+    """
     rows = joined[joined["status"] == "in_set"]
     member_of = {g: name for name, members in groups.items() for g in members}
     answer = rows.get("group_or_genus", rows["predicted_genus"])
     exact = answer == rows["expert_genus"]
     group = (answer != rows["predicted_genus"]) & (rows["expert_genus"].map(member_of) == answer)
+    unidentifiable = answer == UNIDENTIFIABLE
+    not_coral = answer == NOT_CORAL
+    no_answer = answer.isna()
     return {
         "n": len(rows),
         "exact_genus": int(exact.sum()),
         "right_group": int(group.sum()),
-        "wrong": int(len(rows) - exact.sum() - group.sum()),
+        "unidentifiable": int(unidentifiable.sum()),
+        "not_coral": int(not_coral.sum()),
+        "no_answer": int(no_answer.sum()),
+        "wrong": int(len(rows) - (exact | group | unidentifiable | not_coral | no_answer).sum()),
     }
 
 
@@ -93,4 +115,22 @@ def fixed_and_broken(
 def finalize(predictions: pd.DataFrame, genera: GeneraConfig | None = None) -> pd.DataFrame:
     """The merges and groups of `genera.yaml` applied to a predictions table."""
     g = genera or load_genera()
-    return add_group_answer(merge_genera(predictions, g.merges), g.groups, g.group_cutoff)
+    out = add_group_answer(merge_genera(predictions, g.merges), g.groups, g.group_cutoff)
+    return mark_low_reliability(out, g.low_reliability)
+
+
+def mark_low_reliability(predictions: pd.DataFrame, low: Sequence[str]) -> pd.DataFrame:
+    """Add `low_reliability`: True where the answer is a genus listed in `genera.yaml`
+    `low_reliability` (mostly wrong on random crops, blind check 2026-12-14). The answer is kept."""
+    out = predictions.copy()
+    answer = out.get("group_or_genus", out["predicted_genus"])
+    out["low_reliability"] = answer.isin(list(low))
+    return out
+
+
+def low_reliability_share(predictions: pd.DataFrame, low: Sequence[str]) -> float:
+    """The share of genus answers (`answered`) that fall on a low-reliability genus."""
+    rows = answered(predictions)
+    if rows.empty:
+        return float("nan")
+    return float(rows.get("group_or_genus", rows["predicted_genus"]).isin(list(low)).mean())

@@ -1,0 +1,19 @@
+labelled 200 of 200: {'answered': 150, 'not_coral': 50}
+
+1. Output precision (usable hard coral among answered crops): 54.7% (48.0%-61.3%)
+   what is it: {'hard': '60.0%', 'soft': '0.0%', 'dead': '26.7%', 'clam': '0.0%', 'other': '1.3%', 'unsure': '12.0%'}
+   too blurred: 15.3%
+   after the side-by-side pass (0 crops changed): 54.7% (48.0%-61.3%)
+   if blur routing 0.055 also applied: precision 56.6%, answering 90.7% of these crops
+   if the blur classifier's flag also applied: precision 58.1%, answering 90.7% of these crops
+
+2. not_coral stratum: {'hard': '36%', 'soft': '0%', 'dead': '44%', 'clam': '0%', 'other': '2%', 'unsure': '18%'}
+   non-coral (dead, clam, other): 46% (34%-58%)
+   living hard coral answered not_coral: 7.2% of the run (6.0% usable)
+
+3. Agreement with the subagents on 200 crops:
+   what: raw 59%, kappa 0.40 | coarse raw 78%, kappa 0.62
+   sharp: raw 64%, kappa 0.42 | coarse raw 82%, kappa 0.49
+
+4. Blur test (positives 50 of 200): weighted AUC classifier 0.819 | lap_norm_224 0.773
+   at the fixed line: flags 12.3% of the run, catches 33% of positives, flags 5% of the rest

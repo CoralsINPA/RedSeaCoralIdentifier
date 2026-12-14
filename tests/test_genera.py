@@ -205,3 +205,8 @@ def test_worms_v1_uses_the_worms_families(cfg):
     assert prompts["Leptastrea"].split()[-2] == "Leptastreidae"
     assert prompts["Millepora"] == cfg.prompt_set("taxonomy_v1").prompts["Millepora"]
     assert "Faviidae" not in " ".join(prompts.values())
+
+
+def test_low_reliability_genera_are_in_the_label_set(cfg):
+    assert set(cfg.low_reliability) == {"Pavona", "Montipora", "Echinopora", "Leptastrea"}
+    assert set(cfg.low_reliability) <= set(HARD20)
