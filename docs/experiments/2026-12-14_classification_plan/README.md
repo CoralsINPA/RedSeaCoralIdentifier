@@ -68,6 +68,21 @@ Every output keeps `coralscapes_class`, `coralscapes_p` and `answer_source` (`bi
 3. Colab CPU: train, R1, apply the rule to our 16,080 crops, draw the R2 sample.
 4. The lead's pair choices (review page with the `db` capability declared first); R2, then R3.
 
+## Option 1, step 1 result (2026-12-14, Colab CPU, about 25 minutes)
+
+`cut_crops.py`; Drive `<reports>/coralscapes_v2_crops_2026-12-14/` (`components.parquet`, `counts.csv`, `cs_<class>.jpg`, `ours_<genus>.jpg`); log `<reports>/colab_log_coralscapes_v2_2026-12-14.txt`. Labels are 2-D uint8 class ids (0 = unlabelled); 24 classes used.
+
+**10,543 regions** (test 1,402, train 8,570, validation 571; `counts.csv`). By class, train / validation / test: porites 2330 / 126 / 415; massive 1340 / 68 / 139; pocillopora 828 / 47 / 142; acropora 649 / 83 / 70 + table acropora 642 / 19 / 11; thin plate/encrusting 589 / 31 / 94; xeniidae 448 / 82 / 92; lobophylliidae 302 / 29 / 146; millepora 116 / 20 / 58; stylophora 139 / 3 / 7; **pavona 77 / 1 / 0**; **galaxea 48 / 1 / 41**; **seriatopora 17 / 7 / 0**; other classes smaller or no-constraint.
+
+**By eye (Claude, 20 per class next to 20 of ours):**
+- **Colour:** CoralscapesV2 regions are strongly blue-green (GoPro video, little colour correction); ours are warmer (yellow-brown). Shapes and textures match (Porites lumpy and smooth; lobophylliidae meandering valleys; Pavona leafy ridges). A classifier on embeddings may learn the colour cast.
+- **Our Pavona answers mostly do not look like CoralscapesV2's Pavona** (ours: smooth blobs, a brain coral, pale dead-looking crops), as the blind check found.
+- **About a third of our Lobophyllia answers are giant clams** (iridescent wavy mantles) that the gatekeeper let through.
+
+**Two problems with the fixed rules, found before training** (to be settled by the lead before step 2):
+1. R1 and R2's calibration pairs use the validation / test splits, but Pavona has 1 / 0 regions there, Seriatopora 7 / 0, Galaxea 1 / 41, Stylophora 3 / 7: macro-F1 on validation is unstable and Pavona / Seriatopora calibration pairs are impossible.
+2. The colour cast.
+
 ## Option 2: full-resolution patches (outline; its design will be fixed before it runs)
 
 The massive genera differ in corallite size and shape, which a crop shrunk to 224 px loses. BioCLIP scores several 224 px patches cut at full resolution inside each mask, and the patch probabilities are averaged. No training. Applies to crops whose answer is one of the massive or lobophylliid genera. Needs a GPU run and a test that does not rest on Assaf's seen rows (to be designed).
