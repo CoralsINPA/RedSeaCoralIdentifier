@@ -41,7 +41,7 @@ dialog::backdrop{background:rgb(0 0 0/.8)}
 </style></head><body>
 <header class="top">
 <h1>What each gatekeeper answers</h1>
-<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The purple box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it. <b>Your call</b> on each card and the conclusion box below save as you go.</p>
+<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The purple box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it. <b>Mask check</b> tab: 50 crops the subagents call hard coral (the 37 whose mask they flag, plus 13 at random whose mask they accept); there, answer only the mask row. <b>Your call</b> on each card and the conclusion box below save as you go.</p>
 </header>
 <div class="cbox"><label class="q" for="concl">Your overall conclusion</label><textarea id="concl" placeholder="What do the disagreements show? Which gatekeeper would you keep, and why?"></textarea></div>
 <div class="bar"><div class="in"><span id="tabs" style="display:contents"></span><button id="copy">Copy my answers</button><span id="status">Connecting…</span></div></div>
@@ -57,6 +57,7 @@ const R = {usable:"usable",non_usable:"not usable (not living hard coral)",blurr
 const TABS = [
   ["all","All", d => true],
   ["dis","Disagree", d => d.pipe !== d.clf],
+  ["mc","Mask check", d => d.mc],
   ["pipe","Only pipeline answers", d => d.pipe && !d.clf],
   ["clf","Only classifier answers", d => !d.pipe && d.clf],
   ["both","Both answer", d => d.pipe && d.clf],
