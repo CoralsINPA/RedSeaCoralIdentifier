@@ -77,4 +77,6 @@ Usable among answers: pipeline 55.8% of 154, classifier 62.8% of 148, difference
 
 Mask fit (lead where she marked, the subagents elsewhere). Mask check: of the 37 hard-coral crops the subagents flagged, the lead kept 33 as "partly", 3 "fits", 1 "doesn't fit"; all 13 random accepted masks stayed "fits". Usable share among answers by fit: pipeline fits 65% (86), partly 52% (56), not one object 8% (12); classifier 68% (91), 62% (48), 11% (9). About a third of hard-coral crops have a partial mask; a partial mask lowers the usable share somewhat, but most non-usable answers have well-fitting masks (dead coral, rock, other). Whether a partial mask also costs genus accuracy is not measured here.
 
-Not yet done: Assaf's expert set with the classifier as gatekeeper (needs the baseline predictions; one Colab cell).
+### Assaf's expert set (rule fixed 2026-12-14 before scoring, after the review above)
+
+Scored once, nothing tuned. The 51 in-set rows on landscape photos; the classifier (U2, line 0.893) as gatekeeper on the finalized baseline (Favia merged, look-alike groups), against the adopted pipeline (34 exact, 2 set aside, 15 wrong). **Rule:** adopt the classifier if it keeps at least 33 exact answers (loses at most one); wrong answers it sets aside are reported but do not decide.
