@@ -6,7 +6,9 @@ Starting point: the 15 wrong expert answers ([`../2026-12-14_expert_errors/`](..
 
 New fact (checked 2026-12-14): **CoralscapesV2 is public** (Hugging Face `josauder/coralscapesV2`, Apache-2.0, not gated): 2,433 labelled frames from 41 Red Sea sites, 95 classes, with its own classes for **porites, pavona**, galaxea, goniopora, lobophylliidae, seriatopora, stylophora, pocillopora, acropora, table acropora, millepora, turbinaria, fungiidae, soft corals (malacalcyonacea, xeniidae, nephtheidae, leather coral), and growth forms (brain, massive, meandering, branching, thin plate / encrusting, other hard coral), each alive / bleached / dead. It has **no** Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea or Platygyra classes. The repo is 220 GB in all; the size of the labelled frames alone (`data/`, without `sequences/`) is not shown on the page and must be checked first. V1 (`EPFL-ECEO/coralscapes`, 5.9 GB, 39 classes) is marked deprecated in its favour.
 
-## Part A: always answer the look-alike groups (no training)
+## Part A: always answer the look-alike groups (no training) — REJECTED by the lead, 2026-12-14
+
+**Decision:** the output must be a genus by definition; a group answer is not acceptable. Kept below for the record.
 
 **Rule:** when BioCLIP's genus is in the massive group (Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea) or the lobophylliid group (Acanthastrea, Lobophyllia), the answer is the group, whatever the confidence. `group_cutoff` becomes "always" for these two groups. One line in `configs/genera.yaml` plus `coralid.postprocess`.
 
