@@ -12,7 +12,7 @@ New fact (checked 2026-12-14): **CoralscapesV2 is public** (Hugging Face `josaud
 
 **Why (evidence outside Assaf's set):** no outside labelled data can check these genera (Coralscapes V1 and V2 have no class for any of them; V2 has lobophylliidae only as a family); the survey mix shows the model cannot apportion them (Leptastrea 5.5x, Cyphastrea 0.28x, Dipsastraea 0.14x before the merge); they are told apart by corallite detail that a 224 px crop loses (`algorithm_ideas.md` idea 7).
 
-**Cost:** genus answers become group answers for 11-12% of crops (to be counted on the full run).
+**Cost:** every answer whose top genus is one of these seven becomes a group answer. Not yet counted on the full run; likely well above today's 11.3% group answers (Dipsastraea alone is 13.6% of crops after the merge). Count it first.
 
 **On Assaf's set (computed during the look, so not blind):** wrong 15 to 7, exact genus 35 to 28, right group 0 to 15.
 
