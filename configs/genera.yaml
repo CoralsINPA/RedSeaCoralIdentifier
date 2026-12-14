@@ -48,6 +48,12 @@ groups:
   lobophylliid: [Acanthastrea, Lobophyllia]
 group_cutoff: 0.10
 
+# Genera whose answers are mostly wrong on random crops, flagged in every output (decided
+# 2026-12-14 from the blind check, docs/experiments/2026-12-13_blind_check/): usable living hard
+# coral in 2 of 13 Pavona, 1 of 8 Montipora, 2 of 11 Echinopora and 2 of 8 Leptastrea answers,
+# mostly dead coral. Small counts: a warning on the output, never a change of the answer.
+low_reliability: [Pavona, Montipora, Echinopora, Leptastrea]
+
 # Non-coral gate (coralid.gate, label-free round 3, 2026-12-10). Named things photographed on the
 # reef that are none of the 20 genera, each with a few phrasings (their mean embedding is used).
 # They are scored next to the genus prompts; their summed probability is p_other, and a crop is

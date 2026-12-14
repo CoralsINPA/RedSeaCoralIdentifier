@@ -17,7 +17,10 @@
 - The output is better than the audit projected (55% vs 47%), and the non-coral call's gain (+5 points) matches the projection, but its cost in real coral is about 2.5 times the designed 5%: the audit's model-drafted labels called many crops non-coral that the lead, blind, calls living coral or dead coral.
 - DINOv2-L carries more blur signal than the Laplacian measure on both samples; neither confirms it alone.
 
+## Decisions (lead, 2026-12-14)
+
+- Non-coral call adopted provisionally; the mix without it is reported beside. Blur 0.055 kept; no blur classifier. Pavona, Montipora, Echinopora, Leptastrea answers flagged `low_reliability` (code: `genera.yaml`, `coralid.postprocess`). Record: `docs/output_decisions.md`.
+
 ## Open questions
 
-- Adopt the non-coral call as is, drop it, or set a stricter line (needs labels to test)?
-- Blur: off, keep 0.055, or pool the 320 labels for one more fit with a fresh test?
+- Next: dead vs living coral (largest lever), Coralscapes (track 3), or a PR (`docs/handoff_2026-12-14.md`).

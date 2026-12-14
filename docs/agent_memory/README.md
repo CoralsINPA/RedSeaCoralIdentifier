@@ -36,7 +36,8 @@ The snapshots were imported from the claude.ai project memory on 2026-10-11.
 
 ## Current understanding
 
-**December 2026 (updated 2026-12-13). Start with `docs/handoff_2026-12-12.md` (updated 2026-12-13).**
+**December 2026 (updated 2026-12-14). Start with `docs/handoff_2026-12-14.md`; what the pipeline answers and why: `docs/output_decisions.md`.**
+- **Decisions 2026-12-14 (lead):** the non-coral call adopted provisionally (the mix without it reported beside), blur 0.055 kept, no blur classifier, Pavona / Montipora / Echinopora / Leptastrea answers flagged `low_reliability`. The largest remaining error is dead coral named as a genus (26.7% of answers).
 - **Blind check (2026-12-14):** 54.7% (48-61%) of genus answers fall on usable living hard coral (lead's blind labels, 200 fresh crops); the non-coral call adds +5 points but sets aside 13% of living hard coral (36% of its flags are living hard coral). Blur classifier: nothing cleared its bar; DINOv2-L embeddings are the best blur score seen (AUC 0.78-0.82 vs 0.69-0.77 for `lap_norm_224`), unconfirmed.
 - **Non-coral call on the full run (2026-12-13):** DinoVdeau margin > 0.58 answers `not_coral` for 20.1% of the 16,080 crops; expert landscape 36 exact to 35 + 1 not_coral (IMG_7067#23, also blur-flagged), 15 wrong before and after; genus-mix gap to the survey 59.8 to 56.2 points, Pavona 12.9% to 11.2% (survey 0.4%). Recommended for adoption; the lead decides. The rest of the Pavona over-prediction is on blurred crops: a blur classifier on stored embeddings is proposed (`docs/experiments/2026-12-13_blur_classifier/`, rules fixed before training, awaiting approval).
 - Label-free rounds: Favia merge + look-alike groups adopted (expert landscape 34 to 36/51, on main); square padding, WoRMS prompts and the distractor gate rejected; Al-Wajh blocked.

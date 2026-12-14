@@ -1,7 +1,14 @@
 import numpy as np
 import pandas as pd
 
-from coralid.postprocess import add_group_answer, answered, grouped_accuracy, merge_genera
+from coralid.postprocess import (
+    add_group_answer,
+    answered,
+    grouped_accuracy,
+    low_reliability_share,
+    mark_low_reliability,
+    merge_genera,
+)
 from coralid.zero_shot import predictions_table
 
 GENERA = ["Favia", "Dipsastraea", "Favites", "Acropora"]
@@ -87,3 +94,12 @@ def test_fixed_and_broken_lists_only_rows_whose_answer_changed():
     after = base.assign(group_or_genus=["massive", "Favites", "Acropora"])
     out = fixed_and_broken(base, after, {"massive": ["Dipsastraea", "Favites"]})
     assert out["change"].to_dict() == {("a", 1): "fixed", ("b", 2): "broken"}
+
+
+def test_low_reliability_flags_the_answer_and_counts_only_genus_answers():
+    table = _table([[0.0, 0.1, 0.1, 0.8], [0.0, 0.8, 0.1, 0.1], [0.0, 0.1, 0.8, 0.1]])
+    table["group_or_genus"] = ["Acropora", "Dipsastraea", "not_coral"]
+    out = mark_low_reliability(table, ["Acropora"])
+    assert list(out["low_reliability"]) == [True, False, False]
+    assert list(out["group_or_genus"]) == ["Acropora", "Dipsastraea", "not_coral"]  # kept
+    assert low_reliability_share(out, ["Acropora"]) == 0.5  # the not_coral row is not an answer

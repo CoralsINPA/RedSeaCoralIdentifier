@@ -115,4 +115,22 @@ def fixed_and_broken(
 def finalize(predictions: pd.DataFrame, genera: GeneraConfig | None = None) -> pd.DataFrame:
     """The merges and groups of `genera.yaml` applied to a predictions table."""
     g = genera or load_genera()
-    return add_group_answer(merge_genera(predictions, g.merges), g.groups, g.group_cutoff)
+    out = add_group_answer(merge_genera(predictions, g.merges), g.groups, g.group_cutoff)
+    return mark_low_reliability(out, g.low_reliability)
+
+
+def mark_low_reliability(predictions: pd.DataFrame, low: Sequence[str]) -> pd.DataFrame:
+    """Add `low_reliability`: True where the answer is a genus listed in `genera.yaml`
+    `low_reliability` (mostly wrong on random crops, blind check 2026-12-14). The answer is kept."""
+    out = predictions.copy()
+    answer = out.get("group_or_genus", out["predicted_genus"])
+    out["low_reliability"] = answer.isin(list(low))
+    return out
+
+
+def low_reliability_share(predictions: pd.DataFrame, low: Sequence[str]) -> float:
+    """The share of genus answers (`answered`) that fall on a low-reliability genus."""
+    rows = answered(predictions)
+    if rows.empty:
+        return float("nan")
+    return float(rows.get("group_or_genus", rows["predicted_genus"]).isin(list(low)).mean())
