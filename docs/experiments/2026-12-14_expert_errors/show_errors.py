@@ -32,7 +32,7 @@ member_of = {m: grp for grp, ms in g.groups.items() for m in ms}
 fin = finalize(load_baseline(cfg).predictions)
 out = route_gatekeeper(fin, full_usable_table(cfg))
 out["uid"] = _uids(out).to_numpy()
-probs = out[genus_columns(fin)]
+probs = out[[c for c in genus_columns(fin) if c in g.genera("hard20")]]  # probabilities only
 top3 = np.argsort(-probs.to_numpy(), axis=1)[:, :3]
 names = np.array(probs.columns)
 out["second"], out["third"] = names[top3[:, 1]], names[top3[:, 2]]
@@ -115,6 +115,7 @@ with zipfile.ZipFile(buf, "w") as z:
         for k, t in enumerate(lines):
             cv2.putText(label, t, (8, 30 + 38 * k), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (0, 0, 0), 1, cv2.LINE_AA)
         rows.append(np.hstack([fit(m, SIDE), fit(c, SIDE), label]))
+        z.writestr(f"{key}_row.jpg", jpg(rows[-1], 80))
     sheet = np.vstack(rows)
     z.writestr("sheet.jpg", jpg(sheet, 80))
     cols = ["uid", "image_name", "coral_id", "expert_genus", "group_or_genus", "predicted_genus", "confidence",
