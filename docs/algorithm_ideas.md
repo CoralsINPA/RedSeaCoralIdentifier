@@ -5,7 +5,7 @@ Collected on 2026-10-11, during the code organization, for the algorithm-plannin
 - **Baseline:** the 20-genus zero-shot run over all images, with correct crops and saved embeddings, from refactor Stage B. It ran on 2026-10-12 (`docs/agent_memory/sessions/2026-10-12_baseline_run.md`). Ideas are compared against it.
 - **Background:** `docs/agent_memory/README.md` ("Current understanding"), `docs/agent_memory/assaf_review_confusion_matrix.md`, `docs/agent_memory/sessions/2026-10-11_parity_run_1.md`, `docs/agent_memory/sessions/2026-10-12_baseline_run.md`, and plan §6 of `docs/organization_plan.md`.
 
-## Assets and evidence (read before proposing anything; updated 2026-12-12)
+## Assets and evidence (read before proposing anything; updated 2026-12-14)
 
 What exists for all 16,080 kept crops, and what each piece is good for. Check every new idea against this list first.
 
@@ -17,6 +17,8 @@ What exists for all 16,080 kept crops, and what each piece is good for. Check ev
 | Blur measure `lap_norm_224` | `<reports>/focus_measures_2026-12-11/focus.parquet` | sees blur better than the old filter | weak on random crops (AUC 0.685) |
 | Coral audit (120 random crops: what is it, sharp enough?) | `docs/experiments/2026-12-11_coral_audit/answers.csv` | coral / non-coral and sharpness labels, weighted to the run | model-drafted, checked by the lead (not blind); 11 sharp answers only |
 | Blind check (200 fresh random crops, 150 answered + 50 not_coral, labelled blind by the lead; subagents' answers beside) | `docs/experiments/2026-12-13_blind_check/answers_lead.csv`, `answers_model.csv`; Drive `<reports>/blind_check_2026-12-13/items.parquet` | the output's precision (54.7%), the non-coral call's cost, a fresh test for blur scores | used once as a test; one non-expert labeller; training on it needs a new test sample |
+| **Gatekeeper scores** (usable-crop classifier, adopted 2026-12-14): P(usable / not usable / blurred) | `<reports>/usable_classifier_2026-12-14/usable_scores.parquet`; `coralid.gatekeeper` | which crops get a genus answer (70.9% of the run); usable coral among answers 62.8% vs 55.8% for the earlier two steps (descriptive test); expert set 35 / 1 / 15 | trained on 320 labels from one non-expert; the test was not blind; does nothing about wrong genera on clear corals |
+| Usable-crop test (200 fresh crops: subagents' labels incl. mask fit; the lead's calls on the 52 gatekeeper disagreements and a mask check) | `docs/experiments/2026-12-14_usable_classifier/answers_model.csv`, `review_answers.csv`; Drive `<reports>/usable_test_2026-12-14/` | mask quality (about a third of coral masks partial), gatekeeper comparisons | not blind; mostly the subagents' labels |
 | Assaf's expert set | `assaf_expert_test_set.csv` | **the only genus test** (51 in-set landscape rows) | never train or tune on it; no more expert labels will come |
 | Survey counts | `ground_truth_genus_counts.csv` | the genus mix to aim for | a target, not per-crop truth; tuning to it removes it as a check |
 
@@ -39,7 +41,7 @@ The workspace shell cannot reach Hugging Face, Dryad or CoralNet; downloads go t
 
 ## Genus plan without new expert labels (2026-12-12)
 
-1. Finish the non-coral call and a better blur call first (`docs/handoff_2026-12-11.md`).
+1. ~~Finish the non-coral call and a better blur call first.~~ Done 2026-12-14: both replaced by one gatekeeper (`coralid.gatekeeper`, `docs/output_decisions.md`). What is left is classification: the 15 wrong expert answers are clear, living corals misnamed.
 2. **Growth-form level** (likely the most defensible output): a small classifier on DinoVdeau + BioCLIP embeddings, trained on Coralscapes colony crops (growth form × alive/dead, plus its acropora / pocillopora / stylophora / millepora classes), optionally checked by a growth-form audit of our own crops (drafted, checked by the lead, rules fixed in advance).
 3. **Genus where it is supported:** Coralscapes' named classes (acropora, pocillopora, stylophora, millepora) and its "meandering" class (Platygyra, Lobophyllia, Symphyllia), on the same embeddings. Output a genus where the classifier and zero-shot agree, the group otherwise. The massive complex has no outside label (Coralscapes puts it with Porites under "massive/meandering alive"); CoralscapesV2, if released, would add Porites, Pavona, Galaxea, Goniopora and others.
 4. Score once on Assaf's 51 landscape rows, after every choice is fixed. Expect domain shift (other cameras, video frames, point patches).
@@ -51,6 +53,7 @@ The workspace shell cannot reach Hugging Face, Dryad or CoralNet; downloads go t
   - CoralSCOP masks (run `iou60_sta55_pts32`): 44,211 masks.
   - Filters (area, aspect, containment, blur): **16,080** crops kept.
   - BioCLIP-FT zero-shot over the **20 hard genera** with `taxonomy_v1` prompts; confidence = softmax(100 · cosine).
+  - Since December: Favia merged into Dipsastraea, look-alike groups, and the gatekeeper (2026-12-14), which answers 70.9% of crops; the expert landscape rows go from 34 to 35 exact (1 set aside, 15 wrong). See `docs/output_decisions.md`; the October numbers below are the baseline's.
 - **Baseline files:** `<run>/predictions/finetuned-bioclip__taxonomy_v1__hard20__all.parquet` and `<run>/features/finetuned-bioclip__masked.npz` (16,080 × 512).
   - Mean confidence 0.494; 25.8% of crops at 0.85 or more.
 - **Expert test set** (`assaf_expert_test_set.csv`): 77 rows, 67 on landscape photos and 10 on portrait photos.
@@ -71,6 +74,8 @@ The workspace shell cannot reach Hugging Face, Dryad or CoralNet; downloads go t
   - some expert labels were therefore given on mis-cut crops.
 
 ## Proposed plan (2026-10-14): gate → probe → agreement → blind evaluation
+
+*Status 2026-12-14: the gate step is done (the gatekeeper, `coralid.gatekeeper`). The probe still lacks labels: no more expert labels will come, so it needs outside labelled data ("External labelled data" above).*
 
 **Why it changed:** clustering the crops with an independent, reef-trained model (DinoVdeau) showed that the largest errors are **non-coral objects forced into a genus**: bare substrate as "Pavona", giant clams as "Lobophyllia". It also showed that the clusters follow growth forms (branching, brain) that the classifier also sees. Details: `docs/clustering_results.md`. The plan below combines the clusters, the classifier and a few hours of expert time.
 

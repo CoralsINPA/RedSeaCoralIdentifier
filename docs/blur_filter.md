@@ -4,6 +4,8 @@
 
 **Update 2026-12-14:** kept by the lead. Its first honest test, the blind check (`docs/experiments/2026-12-13_blind_check/`), found it flags 10.7% of the run, catches 27% of too-blurred or can't-tell crops for 5.3% of the rest, and raises usable genus answers from 54.7% to 56.6%. The blur classifier on stored embeddings did not beat it clearly (`docs/experiments/2026-12-13_blur_classifier/`). See `docs/output_decisions.md`.
 
+**Superseded later on 2026-12-14:** the gatekeeper (`coralid.gatekeeper`, `docs/experiments/2026-12-14_usable_classifier/`) now decides which crops are answered, blurred ones included; `lap_norm_224` is one of its inputs. Blur routing stays in `coralid.focus` for comparison. This page remains the record of how the blur measure was chosen.
+
 ## The problem
 
 The pipeline's blur filter keeps a crop when the Laplacian variance of the **masked crop on a black background** is at least 80 (`coralid.filters.laplacian_variance`, `configs/iou60_sta55_pts32.yaml`). The edge between the mask and the black background is itself a strong, sharp edge. It raises the variance of every crop, blurred or not, so the filter removed only 117 of 16,197 candidates (0.7%).

@@ -12,21 +12,20 @@ Welcome! This guide is for new volunteers. It assumes **no prior computer-vision
 
 Divers photograph Red Sea reefs. Ecologists want to know **which corals are in each photo**, at the level of the **genus** (for example *Acropora*, *Porites*, *Platygyra*). Labeling thousands of photos by hand is slow, so we build software that does it automatically. An expert, Assaf, checks samples of its work.
 
-The software works in four steps:
+The software works in five steps:
 
 ```
-reef photo ──► 1. find each coral ──► 2. drop bad cut-outs ──► 3. name the genus ──► 4. check against the expert
-              (segmentation)          (filters)                (classification)       (evaluation)
+reef photo ──► 1. find each object ──► 2. drop bad cut-outs ──► 3. name the genus ──► 4. decide what to answer ──► 5. check against the expert
+              (segmentation)           (filters)                (classification)       (the gatekeeper)            (evaluation)
 ```
 
 - **The photo set:** 1,714 photos.
 - **Step 1 finds:** 44,211 candidate objects.
-- **After the filters:** 16,080 coral cut-outs ("crops").
-- **Step 3:** each crop gets one of **20 hard-coral genera**.
+- **After the filters:** 16,080 cut-outs ("crops").
+- **Step 3:** each crop gets one of **20 hard-coral genera** (or a group of look-alikes).
+- **Step 4:** the gatekeeper gives a genus answer for about 71% of crops. The rest are answered "not living hard coral" (dead coral, rock, soft coral, a clam) or "too blurred to name".
 
-Today the model is right about **2 times in 3** on the expert's test crops. The main known errors:
-- bare rock and other non-coral objects get forced into a coral genus;
-- similar-looking "massive" corals get confused with each other.
+On the expert's test crops, 35 of 51 answers are right, 1 is set aside and 15 are wrong. The main known error left is that similar-looking "massive" corals get confused with each other.
 
 Improving this is the current work (section 9).
 
@@ -71,6 +70,11 @@ We use **BioCLIP**, a model trained on millions of biology images together with 
 
 *To see it on the current baseline:* notebook 02 saved ([folder](https://drive.google.com/drive/folders/1XGBMVg4ZX0SKXRiFk_VmxXoXBNVTn1_1)): [the genus mix against the survey](https://drive.google.com/file/d/1otFyPDwZNhwejjstVYQTIb-xNiifKIcC/view), [the genus mix on landscape and portrait photos](https://drive.google.com/file/d/1LTYhMU7Fr6BEZatYkE_DHYk57xMbw5X9/view), [a heat map of which genera get mixed up on the expert set](https://drive.google.com/file/d/1Tff6De-SYvO2gEeA3NhjYVB9r4LAwsEw/view) and [3 random crops of every predicted genus](https://drive.google.com/file/d/1mzs1gxYawpF7pMjBJ6ILyl-J9g_kTggw/view) (caption green for confidence 0.85 or more, orange 0.5 to 0.85, red below). Every picture notebooks 01 and 02 draw is saved on Drive like this, in a new `reports/figures_01_<date>/` or `figures_02_<date>/` folder of the run; change `SEED` in notebook 02 for another sample of crops.
 
+**The gatekeeper: "is this crop worth naming?"**
+Many crops are not living hard coral at all (dead coral, bare rock, sand, a giant clam) or are too blurred for anyone to name the genus. The genus model still forces a genus on each of them. The gatekeeper is a small classifier that decides, for every crop, whether to give the genus answer or set the crop aside as "not living hard coral" (`not_coral`) or "too blurred" (`unidentifiable`). It looks at the crop through DINOv2 image features plus a few numbers we already had: a reef model's class scores (DinoVdeau), a blur measure, CoralSCOP's confidence in the mask and BioCLIP's own confidence. It was trained on 320 crops the project lead labelled. Why it was chosen over two separate filters (a non-coral call and a blur cut-off) is in `docs/output_decisions.md`.
+
+**Low reliability:** answers of Pavona, Montipora, Echinopora and Leptastrea are kept but flagged, because on random crops they were mostly dead coral.
+
 **Expert evaluation:** Assaf labeled 77 crops by hand. We compare the model's answer with his.
 - **Accuracy** is the share it got right.
 - **Precision** for a genus: of the crops the model called X, how many really are X.
@@ -104,6 +108,10 @@ We use **BioCLIP**, a model trained on millions of biology images together with 
 | **Embedding / features** | The list of numbers a network produces for an image (`.npz` files). |
 | **Zero-shot** | Classifying by comparing with text descriptions, with no training on our labels. |
 | **Baseline** | The current reference result: zero-shot BioCLIP, 20 genera, all 16,080 crops. |
+| **Gatekeeper** | The classifier that decides which crops get a genus answer (`coralid.gatekeeper`). |
+| **Usable crop** | A crop of living hard coral sharp enough to name the genus: what the gatekeeper tries to answer. |
+| **not_coral / unidentifiable** | The two answers for a set-aside crop: not living hard coral, or too blurred. |
+| **Group answer** | A look-alike group (e.g. the massive corals) given instead of a genus when the model can't separate them. |
 | **Linear probe** | Logistic regression trained on embeddings with expert labels. |
 | **Cluster** | A group of crops with similar embeddings. |
 | **Precision / recall / accuracy** | See section 2. |
@@ -231,35 +239,31 @@ All three must pass. The tests use synthetic data, so they run on a laptop witho
 
 ---
 
-## 9. Current status and where to help (October 2026)
+## 9. Current status and where to help (December 2026)
 
 **Done:**
-- The shared Drive was tidied (2026-10-14). Outdated files moved, not deleted, into `archive/` folders.
-- The notebooks and this guide point to the `main` branch.
-- The original notebooks were reorganized into a tested package.
-- A bug that mis-cut all 221 portrait photos was fixed.
-- The baseline was re-run on all 16,080 crops.
-- Everything was verified end to end on the real data.
+- The original notebooks were reorganized into a tested package and verified end to end on the real data (October 2026). A bug that mis-cut all 221 portrait photos was fixed.
+- The shared Drive was tidied. Outdated files were moved, not deleted, into `archive/` folders.
+- **Post-processing of the genus (December 2026):** Favia is merged into Dipsastraea, and look-alikes get a group answer when the model can't separate them.
+- **Which crops get an answer (December 2026):**
+  - the old blur filter did not see blur, so a better measure was built (`docs/blur_filter.md`);
+  - a reef model's own classes were used to spot non-coral;
+  - a blind check showed only about half of the genus answers fell on usable living coral;
+  - both filters were then replaced by one gatekeeper, which answers 63% usable coral against 56% (`docs/output_decisions.md`).
+- **Segmentation was checked, not redone:** about a third of coral masks cover the colony only partly, but most wrong answers come from crops whose mask is fine. Re-running CoralSCOP is not indicated yet.
 
 **Open housekeeping:** the photos (`data_all/`), the masks (`json/`) and `results_all/` are owned by one volunteer's personal Google account. Their ownership should move to the team account so the project never depends on one person's account.
 
-**Known problems** (details in `docs/clustering_results.md` and `docs/algorithm_ideas.md`):
-- **Non-coral forced into a genus.** "Pavona" is predicted 34× more often than in the survey; much of it is bare rock. Giant clams are called "Lobophyllia".
-- **Under-called genera.** Brain corals (*Platygyra*) get low confidence or the wrong label.
-- **Weak filters.** The blur filter almost never fires, and the size filter drops about half of all masks, including many small real colonies.
-- **Too few test labels.** The expert test set (77 crops) is too small to measure small improvements.
+**Known problems:**
+- **Look-alike corals.** The 15 wrong expert answers are clear, living corals misnamed, mostly the massive complex (Dipsastraea, Favites, Goniastrea...). No filter fixes these; it needs better classification.
+- **Over-predicted genera.** Pavona and Montipora are still predicted far more often than in the survey (their answers carry a low-reliability flag).
+- **No more expert labels will come.** Assaf's 77 crops are the only genus test: never train or tune on them. Training beyond zero-shot needs outside labelled data (`docs/algorithm_ideas.md`, "External labelled data").
 
-**The plan** (`docs/algorithm_ideas.md`, "Proposed plan"):
-1. The expert names each crop cluster from a grid of examples.
-2. A gate rejects non-coral crops (rock, clams).
-3. A linear probe names the genus.
-4. Crops where the models disagree are flagged instead of guessed.
-5. A blind expert test set of about 300 crops measures the result.
+**Next:** improving classification of clear corals. Options with evidence and cost are in `docs/algorithm_ideas.md` ("Genus plan without new expert labels"); read "Assets and evidence" there and `docs/attempts_log.md` before starting.
 
 **Good first tasks:**
-- Look through the remaining "Pavona" clusters: set `INSPECT` in the last code cell of the exploration notebook. Report what the crops are.
-- Write the measure of cluster purity against predicted genus mentioned in `docs/clustering_results.md` ("Next").
-- Improve the blur measure (`docs/algorithm_ideas.md` §2): measure sharpness inside the coral only.
+- Look at the expert set's 15 wrong answers (notebook 02's heat map) and describe what the crops have in common.
+- Browse Coralscapes (a public Red Sea dataset, `docs/algorithm_ideas.md`) and compare its colony crops with ours by eye.
 
 ---
 
@@ -270,6 +274,9 @@ All three must pass. The tests use synthetic data, so they run on a laptop witho
 | Document | Read it for |
 |---|---|
 | `README.md` | A short overview and the Drive links |
+| `docs/output_decisions.md` | What the pipeline answers for each crop, and the evidence behind each step |
+| `docs/attempts_log.md` | Every attempt so far, kept or not, with its result and code |
+| `docs/experiments/` | One folder per experiment: the design fixed beforehand, the code, the results |
 | `docs/algorithm_ideas.md` | Every improvement idea, with evidence and cost, and the proposed plan |
 | `docs/clustering_results.md` | What the clusters showed (with crop examples described) |
 | `docs/exploration_embeddings.md` | The exploration direction and how to run it |
