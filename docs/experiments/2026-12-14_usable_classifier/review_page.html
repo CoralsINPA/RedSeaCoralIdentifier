@@ -30,12 +30,21 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .id{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 dialog{border:none;padding:0;background:#000;max-width:96vw;max-height:96vh}dialog img{max-width:96vw;max-height:96vh;display:block}
 dialog::backdrop{background:rgb(0 0 0/.8)}
+.mine{display:flex;flex-wrap:wrap;gap:6px}.mine button{flex:1 1 auto;min-height:36px;font-size:14px;padding:4px 8px}
+.mine button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.q{font-size:14px;font-weight:600}
+.note,#concl{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#concl{min-height:110px;max-width:1240px;display:block}
+.cbox{max-width:1240px;margin:14px auto 0;padding:0 max(5vw,16px)}
+#status{font-size:13px;color:var(--mute);margin-left:auto}
+.card.mark{border-color:var(--teal);border-width:2px}
 </style></head><body>
 <header class="top">
 <h1>What each gatekeeper answers</h1>
-<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The dashed box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it.</p>
+<p>The 200 test crops with both decisions. <b>Current pipeline:</b> the non-coral call, then blur routing at 0.055. <b>Classifier:</b> U2, which answers when its P(usable) is at least 0.107 (the line that answers 70.9% of the run); its "most likely" is the class it rates highest, so it can answer a crop it rates most likely blurred. Genus is the pipeline's name for the crop (shown even where a gatekeeper sets it aside). The dashed box holds the Claude subagents' labels (a second opinion, not ground truth). Cards with an orange border are where the two gatekeepers disagree. Tap a picture to enlarge it. <b>Your call</b> on each card and the conclusion box below save as you go.</p>
 </header>
-<div class="bar"><div class="in" id="tabs"></div></div>
+<div class="cbox"><label class="q" for="concl">Your overall conclusion</label><textarea id="concl" placeholder="What do the disagreements show? Which gatekeeper would you keep, and why?"></textarea></div>
+<div class="bar"><div class="in"><span id="tabs" style="display:contents"></span><button id="copy">Copy my answers</button><span id="status">Connecting…</span></div></div>
 <main class="grid" id="grid"></main>
 <dialog id="zoom"><img alt=""></dialog>
 <script>
@@ -53,30 +62,74 @@ const TABS = [
   ["both","Both answer", d => d.pipe && d.clf],
   ["none","Neither answers", d => !d.pipe && !d.clf],
 ];
-let D = [], tab = "all";
+let D = [], tab = "all", mine = {}, db = null;
+const LS = "gatekeeper-review-v1";
+const CALL = [["usable","Usable coral"],["not_coral","Not living hard coral"],["blurred","Too blurred"],["unsure","Can't tell"]];
+try { mine = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) {}
+const setStatus = t => { document.getElementById("status").textContent = t; };
+async function save(id) {
+  mine[id] = { ...(mine[id] || {}), t: new Date().toISOString() };
+  try { localStorage.setItem(LS, JSON.stringify(mine)); } catch (e) {}
+  if (db) { try { await db.doc("review/" + id).set(mine[id]); setStatus("Saved"); } catch (e) { setStatus("Saved in this browser only"); } }
+}
 const grid = document.getElementById("grid"), tabs = document.getElementById("tabs");
 function card(d, i) {
   const dis = d.pipe !== d.clf;
-  return '<article class="card' + (dis ? " dis" : "") + '">' +
+  const m = mine[d.key] || {};
+  return '<article class="card' + (dis ? " dis" : "") + (m.call ? " mark" : "") + '" data-key="' + esc(d.key) + '">' +
     '<div class="pics"><figure><img loading="lazy" src="img/' + esc(d.key) + '_m.jpg" alt="Crop ' + (i + 1) + ', masked"><figcaption>As the model sees it</figcaption></figure>' +
     '<figure><img loading="lazy" src="img/' + esc(d.key) + '_c.jpg" alt="Crop ' + (i + 1) + ', with surroundings"><figcaption>With surroundings</figcaption></figure></div>' +
     '<div class="gk"><div class="' + (d.pipe ? "y" : "x") + '"><b>Current pipeline</b>' + (d.pipe ? "Answers: " + esc(d.genus) : "Sets aside") + '</div>' +
     '<div class="' + (d.clf ? "y" : "x") + '"><b>Classifier</b>' + (d.clf ? "Answers" : "Sets aside") + ' · P(usable) ' + d.pu.toFixed(2) + '<br>most likely ' + esc(R[d.reason] || d.reason) + '</div></div>' +
     '<div class="cl">Claude subagents: <b>' + esc(W[d.cw] || d.cw) + '</b>, ' + esc(S[d.cs] || d.cs) + ', ' + esc(F[d.cf] || d.cf) + (d.cn ? ' – ' + esc(d.cn) : '') + '</div>' +
+    '<div class="q">Your call</div><div class="mine">' + CALL.map(([v, t]) => '<button data-v="' + v + '" aria-pressed="' + (m.call === v) + '">' + esc(t) + '</button>').join("") + '</div>' +
+    '<input class="note" placeholder="Note (optional)" value="' + esc(m.note || "") + '">' +
     '<div class="id">#' + (i + 1) + ' · ' + esc(d.uid) + ' · genus ' + esc(d.genus) + ' (BioCLIP confidence ' + d.conf.toFixed(2) + ')</div></article>';
 }
 function render() {
   const f = TABS.find(t => t[0] === tab)[2];
   grid.innerHTML = D.map((d, i) => [d, i]).filter(([d]) => f(d)).map(([d, i]) => card(d, i)).join("");
   tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === tab));
+  const n = D.filter(d => mine[d.key] && mine[d.key].call).length, nd = D.filter(d => d.pipe !== d.clf && mine[d.key] && mine[d.key].call).length;
+  document.getElementById("copy").textContent = "Copy my answers (" + n + "; " + nd + " of 52 disagreements)";
 }
 tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; render(); });
+grid.addEventListener("click", e => {
+  const b = e.target.closest(".mine button"); if (!b) return;
+  const el = b.closest(".card"), k = el.dataset.key;
+  mine[k] = { ...(mine[k] || {}), call: b.dataset.v };
+  b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  el.classList.add("mark"); save(k); render();
+});
+grid.addEventListener("change", e => { if (!e.target.matches("input.note")) return; const k = e.target.closest(".card").dataset.key; mine[k] = { ...(mine[k] || {}), note: e.target.value }; save(k); });
+const concl = document.getElementById("concl");
+concl.value = (mine._conclusion && mine._conclusion.text) || "";
+concl.addEventListener("change", () => { mine._conclusion = { ...(mine._conclusion || {}), text: concl.value }; save("_conclusion"); });
+document.getElementById("copy").addEventListener("click", async () => {
+  const q = v => '"' + String(v || "").replace(/"/g, '""') + '"';
+  const rows = ["uid,pipeline_answers,classifier_answers,my_call,note"].concat(D.filter(d => mine[d.key]).map(d => [d.uid, d.pipe, d.clf, mine[d.key].call || "", q(mine[d.key].note)].join(",")));
+  rows.push("", "conclusion," + q(concl.value));
+  try { await navigator.clipboard.writeText(rows.join("\n")); setStatus("Copied"); } catch (e) { setStatus("Copy was blocked"); }
+});
 grid.addEventListener("click", e => { const img = e.target.closest(".pics img"); if (!img) return; const z = document.getElementById("zoom"); z.querySelector("img").src = img.src; z.querySelector("img").alt = img.alt; z.showModal(); });
 document.getElementById("zoom").addEventListener("click", e => e.currentTarget.close());
 (async () => {
   try { D = await (await fetch("data.json")).json(); } catch (e) { grid.textContent = "Could not load the crops"; return; }
   tabs.innerHTML = TABS.map(([k, t, f]) => '<button data-t="' + k + '">' + esc(t) + '<span class="n">' + D.filter(f).length + '</span></button>').join("");
   render();
+  const timer = setTimeout(() => { if (!db) setStatus("Saving in this browser only"); }, 10000);
+  try {
+    const d = await (window.claude && window.claude.use ? window.claude.use("db") : null);
+    if (!d) { clearTimeout(timer); setStatus("Saving in this browser only"); return; }
+    const snap = await d.collection("review").get();
+    clearTimeout(timer); db = d;
+    const have = new Set(snap.docs.map(x => x.id));
+    for (const doc of snap.docs) mine[doc.id] = { ...doc.data(), ...(mine[doc.id] || {}) };
+    for (const k of Object.keys(mine)) if (!have.has(k)) { try { await d.doc("review/" + k).set(mine[k]); } catch (e) {} }
+    try { localStorage.setItem(LS, JSON.stringify(mine)); } catch (e) {}
+    concl.value = (mine._conclusion && mine._conclusion.text) || concl.value;
+    render(); setStatus("Saving to the page");
+  } catch (e) { clearTimeout(timer); setStatus("Saving in this browser only"); }
 })();
 }
 </script>
