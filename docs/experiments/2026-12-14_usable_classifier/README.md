@@ -62,3 +62,19 @@ Labels and rule 3: pending.
 **Change of plan (2026-12-14, before any lead label on the test).** The lead judged a third full pass (after 200 + 120 crops) too tiring and asked to see both gatekeepers' decisions on all 200 test crops, and where they disagree, before labelling anything. A read-only view was published for that (both decisions, the classifier's P(usable) and most likely class, the genus, and the subagents' labels). From then on the lead's labels on these crops are not blind, so rule 3 as fixed above cannot be run on them; any result from this set is descriptive. Descriptive split by the subagents' labels (usable = hard coral, not blurred), computed after the lead had the view: both answer 125 (86 usable), pipeline only 29 (1), classifier only 23 (6), neither 23 (1); usable among answers: pipeline 56.5% of 154, classifier 62.2% of 148.
 
 The lead reviews two sets on that page, marking only where she would label differently from the subagents (a blank card counts as agreement): the 52 crops where the gatekeepers disagree (what it is, sharpness, mask), and a **mask check** of 50 crops the subagents call hard coral: the 37 whose mask they flag (partly or not one object) plus 13 drawn at random (seed 20261214) from the 65 whose mask they accept.
+
+
+### The lead's review (2026-12-14, not blind; `review_answers.csv`)
+
+The lead gave an explicit call on all 52 crops where the gatekeepers disagree, and reviewed the mask-check tab, marking only where she differed (blank = agrees with the subagents). Labels below: hers on the 52, the subagents' on the other 148. Usable = living hard coral, not too blurred.
+
+| | Crops | Lead: usable | not living hard coral | too blurred | can't tell |
+|---|---|---|---|---|---|
+| Only the pipeline answers | 29 | 0 | 24 | 4 | 1 |
+| Only the classifier answers | 23 | 7 | 5 | 9 | 2 |
+
+Usable among answers: pipeline 55.8% of 154, classifier 62.8% of 148, difference **+7.0 points** (bootstrap 90% +2.6 to +11.4, 2,000 resamples of crops, seed 20261214). Whatever the 125 shared answers hold, the difference stays between +4.7 and +8.0. By the subagents' labels alone: +5.7. The numbers clear rule 3's bar, but the result is descriptive, not the pre-registered test: the lead saw both decisions before labelling, labels are mixed (hers on the disagreements, the subagents' elsewhere), and one non-expert labeller.
+
+Mask fit (lead where she marked, the subagents elsewhere). Mask check: of the 37 hard-coral crops the subagents flagged, the lead kept 33 as "partly", 3 "fits", 1 "doesn't fit"; all 13 random accepted masks stayed "fits". Usable share among answers by fit: pipeline fits 65% (86), partly 52% (56), not one object 8% (12); classifier 68% (91), 62% (48), 11% (9). About a third of hard-coral crops have a partial mask; a partial mask lowers the usable share somewhat, but most non-usable answers have well-fitting masks (dead coral, rock, other). Whether a partial mask also costs genus accuracy is not measured here.
+
+Not yet done: Assaf's expert set with the classifier as gatekeeper (needs the baseline predictions; one Colab cell).
