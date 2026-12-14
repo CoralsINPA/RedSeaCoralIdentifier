@@ -86,7 +86,7 @@ Scored once, nothing tuned. The 51 in-set rows on landscape photos; the classifi
 | Gatekeeper | Exact genus | Set aside | Wrong |
 |---|---|---|---|
 | none (merged + groups) | 36 | 0 | 15 |
-| adopted pipeline (non-coral call + blur) | 34 | 2 (1 not_coral, then both routed unidentifiable) | 15 |
+| adopted pipeline (non-coral call + blur) | 34 | 2 (unidentifiable; recorded 2026-12-13) | 15 |
 | classifier | **35** | 1 (IMG_7067#13, a correct Montipora) | 15 |
 
 Rule met: 35 exact (bar 33). Neither gatekeeper sets aside any of the 15 wrong genus answers: wrong genera on living, sharp coral are a different problem from the one a gatekeeper solves.
