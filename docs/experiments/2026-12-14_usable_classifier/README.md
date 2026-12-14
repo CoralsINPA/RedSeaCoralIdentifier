@@ -80,3 +80,13 @@ Mask fit (lead where she marked, the subagents elsewhere). Mask check: of the 37
 ### Assaf's expert set (rule fixed 2026-12-14 before scoring, after the review above)
 
 Scored once, nothing tuned. The 51 in-set rows on landscape photos; the classifier (U2, line 0.893) as gatekeeper on the finalized baseline (Favia merged, look-alike groups), against the adopted pipeline (34 exact, 2 set aside, 15 wrong). **Rule:** adopt the classifier if it keeps at least 33 exact answers (loses at most one); wrong answers it sets aside are reported but do not decide.
+
+**Result** (`expert_check.py`, run locally on the Drive files; the finalized baseline reproduces 36 exact / 15 wrong):
+
+| Gatekeeper | Exact genus | Set aside | Wrong |
+|---|---|---|---|
+| none (merged + groups) | 36 | 0 | 15 |
+| adopted pipeline (non-coral call + blur) | 34 | 2 (1 not_coral, then both routed unidentifiable) | 15 |
+| classifier | **35** | 1 (IMG_7067#13, a correct Montipora) | 15 |
+
+Rule met: 35 exact (bar 33). Neither gatekeeper sets aside any of the 15 wrong genus answers: wrong genera on living, sharp coral are a different problem from the one a gatekeeper solves.
