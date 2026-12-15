@@ -35,6 +35,8 @@
 
 The first download went into a runtime's temporary disk and was lost with it, so this run downloaded the 6.75 GB again. To avoid that from now on, `save_regions.py` (run in the same runtime, after the scoring) stores every region on Drive at `CoralsMasking/external_data/coralscapes_v2/`: the square around the region (15% margin, long side at most 640 px) as a JPEG and its mask as a PNG, with its place in the frame (`coralid.coralscapes.region_window`; read back with `decode_window`). The pipeline's crops (masked, masked square) can be cut again from it. Refuses to overwrite.
 
+**Stored 2026-12-15:** 10,543 regions, all passed the decode / area check; `regions_train.parquet` 490.8 MB, `regions_test.parquet` 76.9 MB, `regions_validation.parquet` 24.7 MB (592.4 MB in all), plus `id2label.json` and `README.txt`; log `<reports>/colab_log_save_regions_2026-12-15.txt`. First two tries failed with nothing written: an ImportError (the kernel held the older `coralid.coralscapes`; fixed by reloading it), then the kernel restarted mid-run, most likely out of memory after the scoring run; it succeeded in a fresh kernel.
+
 ## Results (run 2026-12-15, Colab T4, about 55 minutes including the download)
 
 Drive `<reports>/bioclip_on_coralscapes_2026-12-15/` (predictions and BioCLIP features of both versions, the three tables); log `<reports>/colab_log_bioclip_on_coralscapes_2026-12-15.txt`. 10,543 regions scored, none skipped. Colour stats (mean / std per channel, RGB): CoralscapesV2 93.4, 126.2, 107.7 / 50.7, 48.4, 46.5; ours 134.7, 133.9, 110.6 / 55.5, 52.1, 48.2.
