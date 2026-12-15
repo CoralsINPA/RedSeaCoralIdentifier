@@ -182,3 +182,25 @@ changes, by new answer.
 5. Calibration pairs only from the labels that change answers; reference crops from the train sites.
 6. A test-site gate (step 1) before any labelling, so the lead labels only if the rule works on
    CoralscapesV2's own held-out sites.
+
+## Results so far
+
+### Candidate A, validation sites only (2026-12-15, Colab CPU, about 4 minutes)
+
+`a_validation.py`; Drive `<reports>/coralscapes_classifier_2026-12-15/` (`A_validation_by_C.csv`,
+`A_validation_per_label.csv`, `A_choice.json`); log `<reports>/colab_log_coralscapes_classifier_2026-12-15.txt`.
+The test sites were not read. Train 8,570 regions, validation 571.
+
+Validation macro-F1 by C: 0.01 0.611, **0.1 0.682**, 1 0.669, 10 0.648. Best C = 0.1.
+
+| label | validation regions | precision | recall | sure (p >= 0.5) | precision when sure |
+|---|---|---|---|---|---|
+| porites | 126 | 0.73 | 0.76 | 104 | 0.79 |
+| pocillopora | 47 | 0.63 | 0.79 | 48 | 0.71 |
+| acropora | 102 | 0.77 | 0.47 | 39 | 0.90 |
+| lobophylliidae | 29 | 0.73 | 0.76 | 25 | 0.80 |
+| millepora | 20 | 0.83 | 0.50 | 8 | 1.00 |
+| soft coral | 107 | 0.80 | 0.61 | 52 | 0.81 |
+
+Not yet comparable with BioCLIP alone (that comparison, on the right genus, is the test-site gate,
+after B and C). Validation is 3 dive sites; small counts for millepora and lobophylliidae.
