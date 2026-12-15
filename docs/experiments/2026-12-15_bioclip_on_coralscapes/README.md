@@ -63,4 +63,20 @@ Drive `<reports>/bioclip_on_coralscapes_2026-12-15/` (predictions and BioCLIP fe
 
 **5.** Flagged `uncertain`: 288 raw, 377 matched.
 
+**6. Added after the results (not in the fixed design), at the lead's question: by BioCLIP's confidence**, as Assaf's set holds confident crops (page 1: the 2 most confident per genus; page 2: random at confidence >= 0.5; median 0.99). `<reports>/bioclip_on_coralscapes_2026-12-15/6_by_confidence_posthoc.csv`, raw colours. "Right" = share of the class's regions at that confidence given its genus; "answers right" = share of that genus's answers at that confidence that are that class.
+
+| class | right, all | right, conf >= 0.5 (kept) | right, conf >= 0.85 (kept) | answers right, all / >= 0.85 |
+|---|---|---|---|---|
+| acropora | 0.37 | 0.64 (732/1474) | 0.84 (472) | 0.60 / 0.74 |
+| porites | 0.39 | 0.51 (1893/2871) | 0.57 (1318) | 0.78 / 0.82 |
+| lobophylliidae | 0.37 | 0.45 (214/477) | 0.53 (70) | 0.30 / 0.71 |
+| millepora | 0.49 | 0.63 (123/194) | 0.78 (77) | 0.05 / 0.06 |
+| pavona | 0.60 | 0.72 (47/78) | 0.86 (29) | 0.03 / 0.08 |
+| pocillopora | 0.07 | 0.13 (452/1017) | 0.20 (223) | 0.70 / 0.92 |
+| stylophora | 0.34 | 0.22 (55/149) | 0.13 (23) | 0.07 / 0.30 |
+| seriatopora | 0.38 | 0.67 (12/24) | 0.60 (5) | 0.02 / 0.10 |
+| galaxea | 0.03 | 0.06 (35/90) | 0.17 (6) | 0.11 / 1.0 (1 answer) |
+
+Confident answers are much better for Acropora, Porites, Lobophylliidae and Pocillopora; Millepora and Pavona stay wrong even when confident (6% and 8% of their confident answers are right), and Stylophora gets worse.
+
 **Reading (Claude):** on another Red Sea dataset, our naming step gives the right genus for a third to a half of the colonies of the genera that can be checked, Pocillopora and Galaxea almost never. Pavona and Millepora act as fallbacks: ambiguous massive, encrusting and soft corals go there, which explains our 16x excess of Pavona. Porites answers are mostly right (77%) but most Porites colonies are missed. The answers depend strongly on colour. Limits as stated above (other camera and sites, hand-drawn regions, no gatekeeper; precision depends on CoralscapesV2's class mix).
