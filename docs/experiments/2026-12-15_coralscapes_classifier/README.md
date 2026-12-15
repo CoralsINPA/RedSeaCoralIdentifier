@@ -227,3 +227,18 @@ into Acropora, are hard to believe. Likely causes: CoralscapesV2 holds 5x more P
 survey, and its Stylophora class is small (139 train regions), so our Stylophora and branching
 Acropora may be pulled to Pocillopora. Nothing is changed in the design because of this; the blind
 pair choices judge each new answer separately and would drop one that is mostly wrong.
+
+### Look by eye at 24 changed crops (2026-12-15)
+
+`a_sheet.py`; Drive `A_look_massive_to_acropora.jpg`, `A_look_acropora_to_pocillopora.jpg`; the 24
+photos are listed in `exclude_from_R2.csv` and are never used in the blind pair choices.
+
+- **12 Platygyra / Goniastrea -> Acropora:** all 12 are rounded massive or brain corals with meandering
+  valleys (Claude's reading), not branching Acropora. **These changes look wrong.** Hint confidence
+  0.55-0.99.
+- **12 Acropora -> Pocillopora:** knobby, bumpy branching colonies; Claude cannot tell Acropora,
+  Pocillopora and Stylophora apart on these. Undecided.
+
+Reading (Claude): A's "acropora" hint fires on our massive and brain corals, so its transfer from
+CoralscapesV2 to our photos is shaky at least for that label. The design is not changed by this look;
+the blind pair choices judge each new answer separately and would drop Acropora if it is mostly wrong.
