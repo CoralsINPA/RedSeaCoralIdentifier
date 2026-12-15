@@ -276,3 +276,17 @@ What changes, for every candidate (A, B, C):
   answers (porites, pocillopora, lobophylliidae, millepora, galaxea) must rise by at least 10 points.
 - Blind pair choices: new answers are Porites, Pocillopora, Acanthastrea / Lobophyllia, Millepora,
   Galaxea and `not_coral`; calibration pairs only from those labels.
+
+### A vs BioCLIP alone, like for like (2026-12-15, `a_compare.py`; validation sites only)
+
+Share of CoralscapesV2 **validation** regions given a right genus (colour-matched), BioCLIP alone vs
+BioCLIP + A's hint (Acropora hint dropped): Porites 0.20 -> 0.69 (126 regions), Pocillopora 0.00 ->
+0.72 (47), Lobophylliidae 0.41 -> 0.72 (29), Millepora 0.85 -> 0.85 (20), Galaxea 0 -> 1 (1 region).
+Mean over the five 0.29 -> 0.80. 106 regions turned right, **0 turned wrong**. Sent to `not_coral`:
+52, of which 42 (81%) are CoralscapesV2 soft coral. A changes 198 of 571 validation answers.
+(Validation sites also chose A's C, so this is optimistic; the test-site gate is the real check.)
+
+Our crops without the Acropora hint: 1,125 answers changed (Pocillopora 553, not_coral 316, Porites
+100, Lobophyllia 52, Millepora 47, Acanthastrea 39, Galaxea 18). Pocillopora 2.9% -> 8.1% of genus
+answers (survey 2.1%); Acropora 17.5% -> 15.0% (survey 13.5%); survey distance 0.210 -> 0.231
+(0.256 with the Acropora hint).
