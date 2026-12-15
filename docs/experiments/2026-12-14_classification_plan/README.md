@@ -14,6 +14,8 @@ Starting point: the 15 wrong expert answers ([`../2026-12-14_expert_errors/`](..
 
 ## Option 1: CoralscapesV2 picks the family, BioCLIP the genus (design FIXED before any training)
 
+**Superseded 2026-12-15 by the updated design in [`2026-12-15_coralscapes_classifier/`](../2026-12-15_coralscapes_classifier/README.md)** (settles the two problems below; kept here as the record).
+
 **Data:** CoralscapesV2 (Hugging Face `josauder/coralscapesV2`, Apache-2.0, not gated; checked 2026-12-14): 2,433 labelled frames, 1024x2048, 41 Red Sea dive sites, 95 classes alive / bleached / dead. Labelled frames only (`data/`, 6.75 GB: train 4.95, validation 0.41, test 1.39); the 220 GB `sequences/` and `instances/` are not used. Downloaded into the Colab runtime, not to Drive.
 
 **Classes used and the genera each one allows** (living classes only; bleached and dead are left to the gatekeeper):

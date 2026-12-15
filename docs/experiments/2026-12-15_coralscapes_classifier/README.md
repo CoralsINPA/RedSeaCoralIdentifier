@@ -1,0 +1,146 @@
+# A CoralscapesV2 classifier as a hint for BioCLIP (design, 2026-12-15)
+
+**Status: design fixed and committed before any training.** It replaces the design of option 1 in
+[`2026-12-14_classification_plan/README.md`](../2026-12-14_classification_plan/README.md) and settles
+its two open problems (too few validation / test regions for some classes; the colour cast). Changes
+from that design are listed at the end. Decided with the lead on 2026-12-15.
+
+## The idea in plain words
+
+BioCLIP turns every crop into 512 numbers that describe the picture; today the genus comes from
+comparing those numbers with text descriptions of the 20 genera. CoralscapesV2 has 10,543 coral
+patches ("regions") painted and named by its annotators on 41 Red Sea dive sites. A small classifier
+(one logistic-regression layer; BioCLIP itself is not changed) learns from those regions which
+patterns in the 512 numbers mean Porites, Pocillopora, soft coral, and so on. On our crops it is used
+only as a hint: when it is sure, BioCLIP's genus must agree with it.
+
+## Data
+
+- **Regions:** the 10,543 CoralscapesV2 living-coral regions stored on Drive
+  (`external_data/coralscapes_v2/regions_<split>.parquet`, made 2026-12-15): one per connected patch
+  of a living class, at least our area floor. Splits are CoralscapesV2's own, by dive site:
+  train 8,570, validation 571, test 1,402. No new download.
+- **Features:** BioCLIP (finetuned-bioclip, masked crop, as ours) of the **colour-matched** regions
+  (shifted toward our photos' colours; `<reports>/bioclip_on_coralscapes_2026-12-15/
+  bioclip_features_matched.npz`, already computed). Our crops: `<run>/features/
+  finetuned-bioclip__masked.npz` (our own colours, unchanged). No GPU is needed for this round.
+
+## Classifier labels
+
+Every used living class is a label, so the classifier has somewhere to put everything; a few are
+pooled:
+
+| Label | CoralscapesV2 classes | Allowed genera | Changes answers? | Test regions |
+|---|---|---|---|---|
+| porites | porites alive | Porites | yes | 415 |
+| pocillopora | pocillopora alive | Pocillopora | yes | 142 |
+| acropora | acropora alive, table acropora alive | Acropora | yes | 81 |
+| lobophylliidae | lobophylliidae alive | Acanthastrea, Lobophyllia | yes | 146 |
+| millepora | millepora | Millepora | yes | 58 |
+| galaxea | galaxea alive | Galaxea | yes | 41 |
+| soft coral | soft coral (malacalcyonacea), xeniidae, nephtheidae, leather coral | none: `not_coral` | yes | see the run |
+| pavona | pavona alive | Pavona | **no** (0 test regions) | 0 |
+| seriatopora | seriatopora alive | Seriatopora | **no** (0 test regions) | 0 |
+| stylophora | stylophora alive | Stylophora | **no** (7 test regions) | 7 |
+| every other living class (massive, brain, meandering, branching, thin plate / encrusting, hard coral, other coral, goniopora, turbinaria, fungiidae, ...) | each its own label | no constraint | no | |
+
+**A label changes answers only if it has at least 20 test regions**, so that its effect can be
+measured. (Any floor between 8 and 41 picks the same labels.) The table is not changed after training.
+
+## Model and choice (R1)
+
+Multinomial logistic regression, standardised inputs, L2, class-balanced weights. C from
+{0.01, 0.1, 1, 10}, chosen on the **validation** sites by macro-F1 over the labels with at least 20
+validation regions among those that change answers (porites, pocillopora, acropora, lobophylliidae,
+millepora, soft coral; galaxea has 1 validation region and is left out of the choice).
+
+## The rule on a crop (fixed)
+
+Applied to crops the gatekeeper answers, after the Favia merge and the close-call flag, before the
+Pavona cut-off. Let `c` be the classifier's top label and `p` its probability.
+1. `p >= 0.5` and `c` allows genera: the answer is BioCLIP's highest-probability genus **within that
+   set** (may equal BioCLIP's own answer).
+2. `p >= 0.5` and `c` is soft coral: the answer is `not_coral`.
+3. Otherwise: BioCLIP's answer, unchanged (then the Pavona cut-off of 2026-12-15 applies as usual).
+
+Outputs keep `coralscapes_class`, `coralscapes_p`, `answer_source` (`bioclip` / `coralscapes`); the
+close-call and low-reliability flags are recomputed on the final answer.
+
+## Step 1: test-site gate (scored once, on the test sites)
+
+Reported once: per-label recall and precision on the test sites; and, on all test regions, the
+right-genus share of BioCLIP alone vs BioCLIP + rule (both on the colour-matched features), per
+CoralscapesV2 class, with the regions the rule turned right and turned wrong.
+
+**Go on to step 2 only if both hold:**
+- (a) the mean right-genus share over the six genus labels that change answers (porites, pocillopora,
+  acropora, lobophylliidae, millepora, galaxea) rises by **at least 10 percentage points** over
+  BioCLIP alone; and
+- (b) of the test regions the rule sends to `not_coral`, **at least 80%** are CoralscapesV2 soft coral.
+
+If not, the round stops, is recorded as failed, and nothing changes.
+
+## Step 2 (R2): does it work on our photos? Blind pair choices by the lead
+
+Drawn after step 1 passes, before anyone looks at the crops:
+- up to 100 crops **whose answer the rule changes**, at most 25 per new answer (each of the six genera
+  and `not_coral`), one per photo, seed 20261215, from photos nobody has labelled before (the 200 +
+  200 + 120 crops of earlier checks and Assaf's photos are excluded);
+- each shown as a pair: the crop, and the two candidate answers (BioCLIP's and the rule's) in random
+  order, each illustrated by 6 reference crops: CoralscapesV2 **train**-site regions for its labels,
+  and our own crops BioCLIP names with confidence >= 0.95 for genera CoralscapesV2 does not name.
+  Choices: A, B, neither, can't tell. She does not know which model proposed which;
+- 20 calibration pairs mixed in: CoralscapesV2 **test**-site regions of the labels that change
+  answers, whose true label is one of the two candidates.
+
+**Adopted only if:** she is right on at least 16 of the 20 calibration pairs (else inconclusive,
+nothing changes), **and**, among the changed crops she can decide, the rule's answer is chosen more
+often than BioCLIP's, with the bootstrap 90% interval of the rule's share above one half. Reported
+per new answer; an answer whose own share is below one half is removed from the rule (its label
+becomes "no constraint") before step 3.
+
+Load: at most 120 choices (about 30 minutes), on a review page.
+
+## Step 3 (R3): guard on Assaf's set (once)
+
+The 51 in-set landscape rows, with the final rule. Wrong answers must not rise above 15 (now 35 exact,
+1 set aside, 15 wrong, with the Pavona cut-off).
+
+## What would make the checks not blind (avoided by design)
+
+Choosing C, the labels, the 0.5 or the gates after seeing test-site results; showing which model
+proposed which answer; using a crop from a photo she labelled before; choosing the pair crops after
+looking at them; scoring Assaf's set more than once.
+
+## Also reported (not criteria)
+
+Our genus mix against the survey (survey distance) before and after the rule; how many crops the rule
+changes, by new answer.
+
+## Not in this round
+
+- **DinoVdeau features with nearest neighbours** (the lead's idea): needs DinoVdeau features of the
+  CoralscapesV2 regions, one T4 run (none available now). Our crops already have them
+  (`dinovdeau-l__masked_square.npz`, 2026-10-14). It will be a separate attempt with its own design
+  and its own blind check, not compared after the fact using this round's pair choices.
+- Pavona, Seriatopora, Stylophora (too few test regions) and the massive genera (Dipsastraea, Favites,
+  Goniastrea, Platygyra, ...: CoralscapesV2 does not name them).
+
+## Steps and cost (all CPU)
+
+1. Train, R1, test-site gate: minutes. Code `train.py` in this folder; the rule in
+   `src/coralid/` with tests.
+2. If the gate passes: apply the rule to our crops, draw the R2 sample, build the review page.
+3. The lead's pair choices.
+4. R2, then R3 once. Adoption into the pipeline is a separate change.
+
+## Changes from the 2026-12-14 design
+
+1. Labels that change answers: only those with at least 20 test regions (Pavona, Seriatopora,
+   Stylophora no longer change answers). Replaces the open "pool validation and test" question.
+2. Colour: trained on the colour-matched regions. Settles the colour-cast question.
+3. Input: BioCLIP features only (DINOv2-L dropped: no GPU needed). C grid extended with 0.01.
+4. Order with the Pavona cut-off of 2026-12-15: the rule first, the cut-off after.
+5. Calibration pairs only from the labels that change answers; reference crops from the train sites.
+6. A test-site gate (step 1) before any labelling, so the lead labels only if the rule works on
+   CoralscapesV2's own held-out sites.
