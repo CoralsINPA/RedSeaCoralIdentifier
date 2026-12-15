@@ -55,3 +55,15 @@ Drive `<reports>/answer_rules_2026-12-15/rules_on_coralscapes_and_survey.csv`; l
 **No rule is eligible, so none is chosen and nothing is adopted**: every rule keeps fewer than 90% of the real Pavona (at best 25 of 47), which also lowers the 9-class mean (Pavona is one of the nine). Assaf's set was not scored (no chosen rule).
 
 **Reading (Claude):** real and false Pavona answers overlap in confidence, so no threshold separates them: removing most false Pavona costs about half the real ones. The Pavona-only rules remove about 1,540 wrong Pavona answers on CoralscapesV2, leave Millepora alone, nudge Porites, Stylophora and Lobophylliidae up, bring our Pavona share from 7.1% to 0.4% (the survey's share is 0.4%) and lower the survey distance (0.235 to 0.216). Millepora rules hurt real Millepora badly (94 to 58 at 0.90) and worsen the survey distance. Whether trading half the real Pavona for removing most false ones is acceptable is the lead's decision; taking it now would be a choice made after seeing the results and must be recorded as such.
+
+### Follow-up (post hoc, asked by the lead): do removed false Pavona answers become right?
+
+Colab cell on the kernel of the run above (results not saved to a file; printed numbers copied here). Of the 1,583 false Pavona answers that R4 (Pavona >= 0.90) replaces on CoralscapesV2:
+
+| true class of the region | count | new answer right |
+|---|---|---|
+| one of the 9 named genus classes | 553 | 24 (4%) |
+| soft coral (Xeniidae etc.; should be "not coral") | 263 | 0 (wrong either way) |
+| hard coral, genus not named | 767 | cannot be judged |
+
+Most replacements become **Echinopora** (e.g. 234 of the massive-coral regions, 207 of the Xeniidae, 108 of the Porites). The rule mainly moves the error from Pavona to Echinopora. It does not make the answers right. R5, R6, R1 and R7 behave the same way (19 to 24 become right).
