@@ -204,3 +204,26 @@ Validation macro-F1 by C: 0.01 0.611, **0.1 0.682**, 1 0.669, 10 0.648. Best C =
 
 Not yet comparable with BioCLIP alone (that comparison, on the right genus, is the test-site gate,
 after B and C). Validation is 3 dive sites; small counts for millepora and lobophylliidae.
+
+### Candidate A on our crops, numbers only (2026-12-15, Colab CPU)
+
+`a_on_ours.py` (refitted on the train sites, C = 0.1; no pictures, no test sites, not Assaf's set);
+Drive `A_on_ours_answers.parquet`, `A_on_ours_mix.csv` in the same folder.
+
+- Gatekeeper-answered crops 11,401. Sure hints (p >= 0.5) on labels that change answers: acropora
+  843, pocillopora 742, porites 521, soft coral 316, millepora 263, lobophylliidae 122, galaxea 19.
+- **Answers changed vs today's pipeline: 1,455 (13.7% of genus answers):** Pocillopora 553, Acropora
+  330, not_coral 316, Porites 100, Lobophyllia 52, Millepora 47, Acanthastrea 39, Galaxea 18.
+- Most common changes: Acropora -> Pocillopora 280, Platygyra -> Acropora 107, Goniastrea -> Acropora
+  89, Echinopora -> Pocillopora 58, Stylophora -> Pocillopora 54, Hydnophora -> not_coral 50.
+- Genus mix (share of genus answers; survey / today / with A): Pocillopora 2.1 / 2.9 / **8.0**;
+  Acropora 13.5 / 17.5 / 18.2; Porites 3.9 / 9.0 / 9.7; Platygyra 18.1 / 8.8 / 7.5; Stylophora
+  12.3 / 9.7 / 9.0; Echinopora 5.1 / 7.2 / 5.7.
+- **Survey distance: today 0.210, with A 0.256 (further from the survey).**
+
+Reading (Claude): a warning sign, not a verdict (our crops are not a random sample of the survey).
+Pocillopora at almost 4x its survey share, and massive / brain genera (Platygyra, Goniastrea) turned
+into Acropora, are hard to believe. Likely causes: CoralscapesV2 holds 5x more Pocillopora than the
+survey, and its Stylophora class is small (139 train regions), so our Stylophora and branching
+Acropora may be pulled to Pocillopora. Nothing is changed in the design because of this; the blind
+pair choices judge each new answer separately and would drop one that is mostly wrong.
