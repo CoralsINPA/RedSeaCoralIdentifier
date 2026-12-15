@@ -67,3 +67,17 @@ Colab cell on the kernel of the run above (results not saved to a file; printed 
 | hard coral, genus not named | 767 | cannot be judged |
 
 Most replacements become **Echinopora** (e.g. 234 of the massive-coral regions, 207 of the Xeniidae, 108 of the Porites). The rule mainly moves the error from Pavona to Echinopora. It does not make the answers right. R5, R6, R1 and R7 behave the same way (19 to 24 become right).
+
+## Adopted (2026-12-15, the lead's decision after seeing the results)
+
+No rule passed the fixed criterion. After the follow-up (swapped answers were mostly wrong,
+mostly Echinopora) and `2026-12-15_why_pavona/` (Pavona is BioCLIP's fallback answer), the lead chose
+cleaning over keeping the rare real Pavona: **a Pavona answer below P(Pavona) 0.95 is set aside as
+"unidentifiable"**, not swapped. This choice was made after seeing the CoralscapesV2 numbers; it is
+not a pre-registered result. On CoralscapesV2 (Pavona >= 0.95): recall 17 of 78 real Pavona (22%,
+was 60%), precision 17 of 36 Pavona answers (47%, was 3%); small counts (precision roughly 32-63%).
+
+One-time check (`assaf_guard.py`, Colab, same run with and without the rule): Assaf's set exact 35,
+set aside 1, wrong 15 of 51 in both; no expert row changed. **Guard passed.** Our run: genus answers
+11,401 -> 10,626 (775 set aside), Pavona 7.14% -> 0.37% of answers (survey 0.4%), survey distance
+0.235 -> 0.210. Code: `coralid.postprocess.set_aside_unsure`, `configs/genera.yaml` `min_confidence`.
