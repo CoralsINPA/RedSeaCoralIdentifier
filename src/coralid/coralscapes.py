@@ -9,6 +9,9 @@
   constraint), or None for classes that are not used (bleached, dead, non-coral).
 - `colony_components`: one record per connected region of a used class in a label mask, at least
   the pipeline's minimum area once the frame is scaled to the 2560 px mask frame.
+- `channel_stats`, `match_colour`: a global per-channel linear colour shift (CoralscapesV2's mean
+  and spread of each channel moved to ours), the same for every region, so colour differences
+  between classes are kept (design: `docs/experiments/2026-12-15_bioclip_on_coralscapes/`).
 - `combine`: the combination rule. BioCLIP's genus, unless the CoralscapesV2 classifier is sure
   (p >= 0.5) of a class that restricts the genera: then BioCLIP's best genus inside that set, or
   `not_coral` for a soft coral.
@@ -162,3 +165,32 @@ def combine(
         if new != answer[i]:
             answer[i], source[i] = new, "coralscapes"
     return pd.DataFrame({"answer": answer, "answer_source": source}, index=probs.index)
+
+
+def channel_stats(images: Sequence[np.ndarray], masks: Sequence[np.ndarray]) -> np.ndarray:
+    """Per-channel mean and standard deviation of the masked pixels, pooled: shape (2, 3)."""
+    total = np.zeros(3)
+    total_sq = np.zeros(3)
+    n = 0
+    for image, mask in zip(images, masks, strict=True):
+        px = np.asarray(image)[np.asarray(mask).astype(bool)][:, :3].astype(np.float64)
+        total += px.sum(axis=0)
+        total_sq += (px**2).sum(axis=0)
+        n += len(px)
+    if n == 0:
+        raise ValueError("no masked pixels")
+    mean = total / n
+    std = np.sqrt(np.maximum(total_sq / n - mean**2, 1e-12))
+    return np.stack([mean, std])
+
+
+def match_colour(image: np.ndarray, source: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """`image` (uint8 RGB) shifted channel by channel from `source` stats to `target` stats.
+
+    `source` and `target` are `channel_stats` outputs. The same linear map applies to every
+    pixel, so it keeps the colour differences between regions.
+    """
+    img = np.asarray(image)[..., :3].astype(np.float32)
+    scale = (target[1] / source[1]).astype(np.float32)
+    out = (img - source[0].astype(np.float32)) * scale + target[0].astype(np.float32)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)

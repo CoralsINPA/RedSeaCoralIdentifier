@@ -2,9 +2,11 @@ import numpy as np
 import pandas as pd
 
 from coralid.coralscapes import (
+    channel_stats,
     class_rule,
     colony_components,
     combine,
+    match_colour,
     min_native_area,
     used_classes,
 )
@@ -91,3 +93,25 @@ def test_combine_leaves_free_classes_and_agreeing_answers_alone():
     )
     assert list(out["answer"]) == ["Porites", "Porites"]
     assert set(out["answer_source"]) == {"bioclip"}
+
+
+def test_colour_match_moves_the_pooled_stats_and_keeps_order():
+    rng = np.random.default_rng(0)
+    blue = np.clip(rng.normal([60, 120, 140], 20, (64, 64, 3)), 0, 255).astype(np.uint8)
+    warm = np.clip(rng.normal([150, 120, 80], 30, (64, 64, 3)), 0, 255).astype(np.uint8)
+    mask = np.ones((64, 64), bool)
+    src, tgt = channel_stats([blue], [mask]), channel_stats([warm], [mask])
+    out = match_colour(blue, src, tgt)
+    got = channel_stats([out], [mask])
+    assert np.allclose(got[0], tgt[0], atol=1.5) and np.allclose(got[1], tgt[1], rtol=0.05)
+    a, b = blue.copy(), blue.copy()
+    a[0, 0], b[0, 0] = [50, 100, 120], [70, 130, 150]
+    assert (match_colour(b, src, tgt)[0, 0] >= match_colour(a, src, tgt)[0, 0]).all()
+
+
+def test_channel_stats_ignores_unmasked_pixels():
+    img = np.zeros((4, 4, 3), np.uint8)
+    img[:2] = 200
+    mask = np.zeros((4, 4), bool)
+    mask[:2] = True
+    assert np.allclose(channel_stats([img], [mask])[0], 200)
