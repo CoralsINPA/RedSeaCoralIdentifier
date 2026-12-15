@@ -54,7 +54,7 @@ pooled:
 |---|---|---|---|---|
 | porites | porites alive | Porites | yes | 415 |
 | pocillopora | pocillopora alive | Pocillopora | yes | 142 |
-| acropora | acropora alive, table acropora alive | Acropora | yes | 81 |
+| acropora | acropora alive, table acropora alive | Acropora | **no** (dropped 2026-12-15, see the amendment below) | 81 |
 | lobophylliidae | lobophylliidae alive | Acanthastrea, Lobophyllia | yes | 146 |
 | millepora | millepora | Millepora | yes | 58 |
 | galaxea | galaxea alive | Galaxea | yes | 41 |
@@ -259,3 +259,20 @@ the blind pair choices judge each new answer separately and would drop Acropora 
 Reading (Claude): the head is applied correctly and agrees with BioCLIP's confident answers for most
 corals. The failure is specific: CoralscapesV2's "acropora" label absorbs our Goniastrea and part of
 our Platygyra (honeycomb / meandering surfaces), and a quarter of confident Acropora go to Pocillopora.
+
+
+## Amendment 2026-12-15 (the lead, after seeing candidate A on our crops): Acropora hint dropped
+
+Decided **after** looking at results, and recorded as such. Evidence: of A's 330 new Acropora answers
+on our crops, 233 came from massive or brain genera (Platygyra 107, Goniastrea 89, Echinopora 37);
+12 of 12 sampled Platygyra / Goniastrea -> Acropora crops are massive or brain corals by eye; A labels
+84% of our confident Goniastrea and 27% of our confident Platygyra "acropora". No code bug (sanity check).
+
+What changes, for every candidate (A, B, C):
+- The "acropora" label is still learned but **never changes an answer** (`coralscapes_hint.CHANGING`).
+- The validation choice (macro-F1 over porites, pocillopora, acropora, lobophylliidae, millepora,
+  soft coral) is **unchanged**: it was fixed before training and A's C was chosen with it.
+- Test-site gate (a): the mean right-genus share over the **five** genus labels that still change
+  answers (porites, pocillopora, lobophylliidae, millepora, galaxea) must rise by at least 10 points.
+- Blind pair choices: new answers are Porites, Pocillopora, Acanthastrea / Lobophyllia, Millepora,
+  Galaxea and `not_coral`; calibration pairs only from those labels.

@@ -8,6 +8,8 @@ soft coral). Every other label, and every set-aside crop, keeps BioCLIP's answer
 Labels are CoralscapesV2's used living classes, with table acropora pooled into acropora and the
 four soft-coral classes into "soft coral". A label changes answers only if it has at least 20
 test-site regions (fixed in the design), hence Pavona, Seriatopora and Stylophora do not.
+Acropora was dropped on 2026-12-15 by the lead, after the design and after looking at the results on
+our crops: the "acropora" label took our Goniastrea (84% of confident ones) and some Platygyra.
 """
 
 from __future__ import annotations
@@ -24,13 +26,13 @@ THRESHOLD = 0.5
 CHANGING: dict[str, tuple[str, ...] | None] = {
     "porites": ("Porites",),
     "pocillopora": ("Pocillopora",),
-    "acropora": ("Acropora",),
     "lobophylliidae": ("Acanthastrea", "Lobophyllia"),
     "millepora": ("Millepora",),
     "galaxea": ("Galaxea",),
     SOFT: None,
 }
-# the labels R1's macro-F1 is computed over (changing labels with >= 20 validation regions)
+# the labels R1's macro-F1 is computed over (fixed before training; acropora stays in it although it
+# no longer changes answers, so the choice criterion is the one fixed in advance)
 CHOICE_LABELS = ("porites", "pocillopora", "acropora", "lobophylliidae", "millepora", SOFT)
 _POOL = {"table acropora alive": "acropora alive"}
 

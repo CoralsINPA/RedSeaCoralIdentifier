@@ -43,3 +43,9 @@ def test_combine_hint_changes_only_sure_changing_labels_on_genus_answers():
 def test_top_label():
     lab, p = top_label(np.array([[0.2, 0.8], [0.6, 0.4]]), ["a", "b"])
     assert list(lab) == ["b", "a"] and np.allclose(p, [0.8, 0.6])
+
+
+def test_acropora_hint_never_changes_an_answer():
+    probs = pd.DataFrame({"Acropora": [0.2], "Platygyra": [0.8]})
+    out = combine_hint(probs, pd.Series(["Platygyra"]), pd.Series(["acropora"]), pd.Series([0.99]))
+    assert out.loc[0, "answer"] == "Platygyra" and out.loc[0, "answer_source"] == "bioclip"
