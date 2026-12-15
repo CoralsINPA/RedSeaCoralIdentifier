@@ -9,6 +9,9 @@ Both work on a saved predictions table, on CPU, and return a new table; nothing 
   cut-off. With `mode="flag"` (the default in `genera.yaml` since 2026-12-14: the output must be a
   genus) the answer stays the genus and `uncertain` / `uncertain_group` mark the close call; with
   `mode="answer"` (the rule of 2026-12-07) the group name replaces the genus.
+- `set_aside_unsure`: a genus listed in `min_confidence` is answered only when its probability
+  reaches the listed value; below it the answer becomes "unidentifiable" (Pavona at 0.95, decided
+  2026-12-15 by the lead, docs/experiments/2026-12-15_answer_rules/).
 """
 
 from __future__ import annotations
@@ -144,7 +147,27 @@ def finalize(predictions: pd.DataFrame, genera: GeneraConfig | None = None) -> p
     g = genera or load_genera()
     merged = merge_genera(predictions, g.merges)
     out = add_group_answer(merged, g.groups, g.group_cutoff, g.group_mode)
+    out = set_aside_unsure(out, g.min_confidence)
     return mark_low_reliability(out, g.low_reliability)
+
+
+def set_aside_unsure(
+    predictions: pd.DataFrame, min_confidence: Mapping[str, float]
+) -> pd.DataFrame:
+    """A copy where an answer naming a genus of `min_confidence` whose probability is below the
+    listed value becomes "unidentifiable" (set aside, like a blurred crop). Other rows unchanged."""
+    out = predictions.copy()
+    if not min_confidence:
+        return out
+    if "group_or_genus" not in out.columns:
+        out["group_or_genus"] = out["predicted_genus"]
+    out["group_or_genus"] = out["group_or_genus"].astype(object)
+    for genus, least in min_confidence.items():
+        if genus not in out.columns:
+            continue
+        unsure = (out["group_or_genus"] == genus) & (out[genus] < least)
+        out.loc[unsure, "group_or_genus"] = UNIDENTIFIABLE
+    return out
 
 
 def mark_low_reliability(predictions: pd.DataFrame, low: Sequence[str]) -> pd.DataFrame:

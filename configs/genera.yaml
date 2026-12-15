@@ -58,6 +58,14 @@ group_mode: flag
 # mostly dead coral. Small counts: a warning on the output, never a change of the answer.
 low_reliability: [Pavona, Montipora, Echinopora, Leptastrea]
 
+# A genus answered only when its probability reaches the value; below it the crop is set aside as
+# "unidentifiable" (decided 2026-12-15 by the lead, after seeing the results: cleaning matters more
+# than keeping the rare real Pavona). On CoralscapesV2, Pavona >= 0.95 keeps 17 of 78 real Pavona
+# and leaves 19 of 1,701 false ones (precision 3% -> 47%, recall 60% -> 22%);
+# docs/experiments/2026-12-15_answer_rules/ and 2026-12-15_why_pavona/.
+min_confidence:
+  Pavona: 0.95
+
 # Non-coral gate (coralid.gate, label-free round 3, 2026-12-10). Named things photographed on the
 # reef that are none of the 20 genera, each with a few phrasings (their mean embedding is used).
 # They are scored next to the genus prompts; their summed probability is p_other, and a crop is

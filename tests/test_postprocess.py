@@ -143,3 +143,48 @@ def test_low_reliability_flags_the_answer_and_counts_only_genus_answers():
     assert list(out["low_reliability"]) == [True, False, False]
     assert list(out["group_or_genus"]) == ["Acropora", "Dipsastraea", "not_coral"]  # kept
     assert low_reliability_share(out, ["Acropora"]) == 0.5  # the not_coral row is not an answer
+
+
+def test_set_aside_unsure_turns_only_the_listed_genus_below_its_value_into_unidentifiable():
+    from coralid.postprocess import set_aside_unsure
+
+    table = add_group_answer(
+        _table([[0.0, 0.1, 0.0, 0.9], [0.0, 0.0, 0.0, 0.97], [0.0, 0.6, 0.4, 0.0]]),
+        {},
+        0.10,
+        "flag",
+    )
+    out = set_aside_unsure(table, {"Acropora": 0.95})
+    assert list(out["group_or_genus"]) == ["unidentifiable", "Acropora", "Dipsastraea"]
+    assert list(table["group_or_genus"]) == ["Acropora", "Acropora", "Dipsastraea"]  # a copy
+
+
+def test_the_project_config_sets_aside_pavona_below_095():
+    from coralid.genera import load_genera
+    from coralid.postprocess import finalize
+
+    g = load_genera()
+    assert g.min_confidence == {"Pavona": 0.95}
+    names = g.genera("hard20")
+    probs = np.full((2, 20), 0.001, dtype=np.float32)
+    probs[0, names.index("Pavona")], probs[1, names.index("Pavona")] = 0.90, 0.97
+    rows = [
+        {"image_name": f"I{i}", "coral_id": i, "bbox": [0, 0, 1, 1], "area": 1} for i in range(2)
+    ]
+    out = finalize(predictions_table(rows, probs, names), g)
+    assert list(out["group_or_genus"]) == ["unidentifiable", "Pavona"]
+    assert list(out["low_reliability"]) == [False, True]
+
+
+def test_min_confidence_outside_0_1_is_refused(tmp_path):
+    import pytest
+    import yaml
+
+    from coralid.genera import GeneraError, default_genera_path, load_genera
+
+    data = yaml.safe_load(open(default_genera_path(), encoding="utf-8"))
+    data["min_confidence"] = {"Pavona": 1.5}
+    path = tmp_path / "g.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(GeneraError):
+        load_genera(path)
