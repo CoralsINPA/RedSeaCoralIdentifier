@@ -15,11 +15,13 @@ patches ("regions") painted and named by its annotators on 41 Red Sea dive sites
 patterns in the 512 numbers mean Porites, Pocillopora, soft coral, and so on. On our crops it is used
 only as a hint: when it is sure, BioCLIP's genus must agree with it.
 
-Two ways of building the hint are compared, both fixed now:
+Three ways of building the hint are compared, all fixed now:
 - **Candidate A:** BioCLIP's 512 numbers + logistic regression.
 - **Candidate B (the lead's idea):** DinoVdeau's numbers (a DINOv2-large model trained on underwater
   reef images), shrunk by PCA, + nearest neighbours: a crop gets the labels of the CoralscapesV2
   regions that look most like it.
+- **Candidate C (both, added 2026-12-15 by the lead):** the average of A's and B's confidences for
+  each label.
 
 The validation sites choose between them; only the chosen one is scored on the test sites and goes
 on to the checks on our photos. Either way, the genus itself still comes from BioCLIP.
@@ -80,9 +82,12 @@ the choice).
   (2,330 train regions) does not drown the rest. `p` = the top label's share of the weighted votes.
   (PCA, not UMAP: UMAP is for pictures; its map changes between runs and is not meant for
   classifying new points.)
-- **Choice:** each candidate's best setting on validation; then the candidate with the higher
-  validation macro-F1. Within 0.01 of each other: A (simpler, no GPU). Only the chosen candidate,
-  with its chosen setting, is ever scored on the test sites.
+- **C:** for every label, the plain average of A's probability and B's weighted vote share, each
+  with its own best validation setting; `p` = the top label's average. No weight between A and B is
+  tuned (the validation set is small: 571 regions).
+- **Choice:** the candidate (A, B or C) with the highest validation macro-F1. If another is within
+  0.01 of the best, the simpler one is taken, in the order A, B, C. Only the chosen candidate, with
+  its chosen setting, is ever scored on the test sites.
 
 ## The rule on a crop (fixed)
 
@@ -159,8 +164,8 @@ changes, by new answer.
 0. **T4, about 15-20 minutes (the lead is asked first):** DinoVdeau features of the 10,543
    colour-matched CoralscapesV2 regions. On 2026-12-15 Colab refused a GPU (usage limit), so this
    waits. Until then only A's validation scores may be computed; **nothing is scored on the test
-   sites before B's validation scores exist**.
-1. CPU, minutes: fit A and B, R1 on validation, choose, test-site gate for the chosen one. Code
+   sites before B's and C's validation scores exist**.
+1. CPU, minutes: fit A and B, form C, R1 on validation, choose, test-site gate for the chosen one. Code
    `train.py` in this folder; the rule and the neighbour vote in `src/coralid/` with tests.
 2. If the gate passes: apply the rule to our crops, draw the R2 sample, build the review page.
 3. The lead's pair choices.
@@ -172,7 +177,7 @@ changes, by new answer.
    Stylophora no longer change answers). Replaces the open "pool validation and test" question.
 2. Colour: trained on the colour-matched regions. Settles the colour-cast question.
 3. Inputs: two candidates, A (BioCLIP + logistic regression) and B (DinoVdeau + PCA + nearest
-   neighbours, the lead's idea), chosen on validation; DINOv2-L dropped. C grid extended with 0.01.
+   neighbours, the lead's idea), and C (their average), chosen on validation; DINOv2-L dropped. C grid extended with 0.01.
 4. Order with the Pavona cut-off of 2026-12-15: the rule first, the cut-off after.
 5. Calibration pairs only from the labels that change answers; reference crops from the train sites.
 6. A test-site gate (step 1) before any labelling, so the lead labels only if the rule works on
