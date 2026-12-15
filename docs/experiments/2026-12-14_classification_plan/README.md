@@ -79,6 +79,8 @@ Every output keeps `coralscapes_class`, `coralscapes_p` and `answer_source` (`bi
 - **Our Pavona answers mostly do not look like CoralscapesV2's Pavona** (ours: smooth blobs, a brain coral, pale dead-looking crops), as the blind check found.
 - **About a third of our Lobophyllia answers are giant clams** (iridescent wavy mantles) that the gatekeeper let through.
 
+**Mix against the survey counts** (`ground_truth_genus_counts.csv`; computed 2026-12-15 in a Claude Science cell; CoralscapesV2 counts are regions over the area floor, the survey's are its counts, so shares only): of the survey's 4,256, 52.6% fall in taxa CoralscapesV2 names, 47.4% do not (Platygyra 661, Favites 222, Dipsastraea 205, Favia 204, Echinopora 187, Hydnophora 168, Cyphastrea 118, Goniastrea 98, Montipora 61, Leptastrea 45). Share in CoralscapesV2 / share in the survey: Porites 27.2% / 3.3% (8.2x), Pocillopora 9.6 / 1.8 (5.3x), Acropora 14.0 / 11.6, Lobophylliidae 4.5 / 4.3, Galaxea 0.9 / 0.8, Pavona 0.7 / 0.4, soft corals 9.0 / 12.1, Millepora 1.8 / 5.3 (0.34x), Stylophora 1.4 / 10.5 (0.13x), Seriatopora 0.2 / 2.0 (0.10x).
+
 **Two problems with the fixed rules, found before training** (to be settled by the lead before step 2):
 1. R1 and R2's calibration pairs use the validation / test splits, but Pavona has 1 / 0 regions there, Seriatopora 7 / 0, Galaxea 1 / 41, Stylophora 3 / 7: macro-F1 on validation is unstable and Pavona / Seriatopora calibration pairs are impossible.
 2. The colour cast.
