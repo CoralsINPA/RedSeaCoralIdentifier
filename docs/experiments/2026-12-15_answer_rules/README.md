@@ -37,6 +37,21 @@ Reported for every rule: the 9 right shares, the mean, right Pavona / Millepora 
 
 `run_rules.py`, Colab CPU, after the bootstrap and config cells of notebook 02. Output: `<reports>/answer_rules_<date>/`.
 
-## Results
+## Results (run 2026-12-15, Colab, under a minute)
 
-(after the run)
+Drive `<reports>/answer_rules_2026-12-15/rules_on_coralscapes_and_survey.csv`; log `<reports>/colab_log_answer_rules_2026-12-15.txt`.
+
+| rule | real Pavona kept (of 47) | real Millepora kept (of 94) | wrong Pavona + Millepora answers | mean right, 9 classes | ours: Pavona / Millepora share | ours: survey distance |
+|---|---|---|---|---|---|---|
+| R0 none | 47 | 94 | 3,584 | 0.338 | 7.1% / 5.8% | 0.235 |
+| R1 P+M >= 0.90 | 23 | 58 | 1,001 | 0.305 | 0.4% / 2.9% | 0.237 |
+| R2 P+M >= 0.95 | 17 | 46 | 782 | 0.295 | 0.3% / 2.5% | 0.240 |
+| R3 P+M >= 0.99 | 5 | 36 | 554 | 0.274 | 0.2% / 1.7% | 0.248 |
+| R4 P >= 0.90 | 23 | 97 | 2,043 | 0.309 | 0.4% / 6.0% | 0.216 |
+| R5 P >= 0.95 | 17 | 97 | 1,945 | 0.301 | 0.3% / 6.0% | 0.217 |
+| R6 P >= 0.99 | 5 | 97 | 1,931 | 0.284 | 0.2% / 6.0% | 0.218 |
+| R7 survey prior | 25 | 95 | 2,217 | 0.304 | 0.6% / 5.8% | 0.165 (circular) |
+
+**No rule is eligible, so none is chosen and nothing is adopted**: every rule keeps fewer than 90% of the real Pavona (at best 25 of 47), which also lowers the 9-class mean (Pavona is one of the nine). Assaf's set was not scored (no chosen rule).
+
+**Reading (Claude):** real and false Pavona answers overlap in confidence, so no threshold separates them: removing most false Pavona costs about half the real ones. The Pavona-only rules remove about 1,540 wrong Pavona answers on CoralscapesV2, leave Millepora alone, nudge Porites, Stylophora and Lobophylliidae up, bring our Pavona share from 7.1% to 0.4% (the survey's share is 0.4%) and lower the survey distance (0.235 to 0.216). Millepora rules hurt real Millepora badly (94 to 58 at 0.90) and worsen the survey distance. Whether trading half the real Pavona for removing most false ones is acceptable is the lead's decision; taking it now would be a choice made after seeing the results and must be recorded as such.
