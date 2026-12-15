@@ -1,6 +1,7 @@
 # A CoralscapesV2 classifier as a hint for BioCLIP (design, 2026-12-15)
 
-**Status: design fixed and committed before any training.** It replaces the design of option 1 in
+**Status: design fixed and committed before any training** (DinoVdeau candidate added the same day,
+still before any training). It replaces the design of option 1 in
 [`2026-12-14_classification_plan/README.md`](../2026-12-14_classification_plan/README.md) and settles
 its two open problems (too few validation / test regions for some classes; the colour cast). Changes
 from that design are listed at the end. Decided with the lead on 2026-12-15.
@@ -14,16 +15,33 @@ patches ("regions") painted and named by its annotators on 41 Red Sea dive sites
 patterns in the 512 numbers mean Porites, Pocillopora, soft coral, and so on. On our crops it is used
 only as a hint: when it is sure, BioCLIP's genus must agree with it.
 
+Two ways of building the hint are compared, both fixed now:
+- **Candidate A:** BioCLIP's 512 numbers + logistic regression.
+- **Candidate B (the lead's idea):** DinoVdeau's numbers (a DINOv2-large model trained on underwater
+  reef images), shrunk by PCA, + nearest neighbours: a crop gets the labels of the CoralscapesV2
+  regions that look most like it.
+
+The validation sites choose between them; only the chosen one is scored on the test sites and goes
+on to the checks on our photos. Either way, the genus itself still comes from BioCLIP.
+
 ## Data
 
 - **Regions:** the 10,543 CoralscapesV2 living-coral regions stored on Drive
   (`external_data/coralscapes_v2/regions_<split>.parquet`, made 2026-12-15): one per connected patch
   of a living class, at least our area floor. Splits are CoralscapesV2's own, by dive site:
   train 8,570, validation 571, test 1,402. No new download.
-- **Features:** BioCLIP (finetuned-bioclip, masked crop, as ours) of the **colour-matched** regions
-  (shifted toward our photos' colours; `<reports>/bioclip_on_coralscapes_2026-12-15/
-  bioclip_features_matched.npz`, already computed). Our crops: `<run>/features/
-  finetuned-bioclip__masked.npz` (our own colours, unchanged). No GPU is needed for this round.
+- **Colour:** CoralscapesV2 regions are used **colour-matched** (shifted toward our photos'
+  colours: `coralscapes.match_colour`, the same shift as on 2026-12-15); our crops keep their own
+  colours.
+- **Candidate A features:** BioCLIP (finetuned-bioclip, masked crop, as ours):
+  `<reports>/bioclip_on_coralscapes_2026-12-15/bioclip_features_matched.npz` (already computed, from
+  the full frames). Ours: `<run>/features/finetuned-bioclip__masked.npz`.
+- **Candidate B features:** DinoVdeau-large (`coralid.explore.dino`, `dinovdeau-l`, masked square
+  crop, 518 px, the same model, crop and code as ours). Ours exist:
+  `<run>/features/dinovdeau-l__masked_square.npz` (2026-10-14). The CoralscapesV2 regions need
+  **one T4 run** (about 15-20 minutes), cut from the stored windows (long side up to 640 px, so the
+  crop is about the model's input size; A's features came from the full frames). Saved to
+  `<reports>/coralscapes_classifier_<date>/dinovdeau_features_matched.npz`.
 
 ## Classifier labels
 
@@ -47,12 +65,24 @@ pooled:
 **A label changes answers only if it has at least 20 test regions**, so that its effect can be
 measured. (Any floor between 8 and 41 picks the same labels.) The table is not changed after training.
 
-## Model and choice (R1)
+## Models and choice (R1)
 
-Multinomial logistic regression, standardised inputs, L2, class-balanced weights. C from
-{0.01, 0.1, 1, 10}, chosen on the **validation** sites by macro-F1 over the labels with at least 20
-validation regions among those that change answers (porites, pocillopora, acropora, lobophylliidae,
-millepora, soft coral; galaxea has 1 validation region and is left out of the choice).
+All fitted on the **train** sites only. Scored on the **validation** sites by **macro-F1 over the
+labels that change answers and have at least 20 validation regions** (porites, pocillopora,
+acropora, lobophylliidae, millepora, soft coral; galaxea has 1 validation region and is left out of
+the choice).
+
+- **A:** multinomial logistic regression, standardised inputs, L2, class-balanced weights; C from
+  {0.01, 0.1, 1, 10}. `p` = the predicted probability of the top label.
+- **B:** features L2-normalised; PCA fitted on the train regions, kept dimensions d from
+  {32, 64, 128}; nearest neighbours by cosine similarity among the train regions, k from
+  {5, 15, 31}; each neighbour's vote weighted by 1 / (its label's train count), so that Porites
+  (2,330 train regions) does not drown the rest. `p` = the top label's share of the weighted votes.
+  (PCA, not UMAP: UMAP is for pictures; its map changes between runs and is not meant for
+  classifying new points.)
+- **Choice:** each candidate's best setting on validation; then the candidate with the higher
+  validation macro-F1. Within 0.01 of each other: A (simpler, no GPU). Only the chosen candidate,
+  with its chosen setting, is ever scored on the test sites.
 
 ## The rule on a crop (fixed)
 
@@ -68,8 +98,9 @@ close-call and low-reliability flags are recomputed on the final answer.
 
 ## Step 1: test-site gate (scored once, on the test sites)
 
-Reported once: per-label recall and precision on the test sites; and, on all test regions, the
-right-genus share of BioCLIP alone vs BioCLIP + rule (both on the colour-matched features), per
+Reported once, for the chosen candidate: per-label recall and precision on the test sites; and, on
+all test regions, the right-genus share of BioCLIP alone vs BioCLIP + rule (both with the
+colour-matched regions), per
 CoralscapesV2 class, with the regions the rule turned right and turned wrong.
 
 **Go on to step 2 only if both hold:**
@@ -108,7 +139,8 @@ The 51 in-set landscape rows, with the final rule. Wrong answers must not rise a
 
 ## What would make the checks not blind (avoided by design)
 
-Choosing C, the labels, the 0.5 or the gates after seeing test-site results; showing which model
+Choosing a candidate or its setting (C, d, k), the labels, the 0.5 or the gates after seeing
+test-site results; scoring both candidates on the test sites; showing which model
 proposed which answer; using a crop from a photo she labelled before; choosing the pair crops after
 looking at them; scoring Assaf's set more than once.
 
@@ -119,17 +151,17 @@ changes, by new answer.
 
 ## Not in this round
 
-- **DinoVdeau features with nearest neighbours** (the lead's idea): needs DinoVdeau features of the
-  CoralscapesV2 regions, one T4 run (none available now). Our crops already have them
-  (`dinovdeau-l__masked_square.npz`, 2026-10-14). It will be a separate attempt with its own design
-  and its own blind check, not compared after the fact using this round's pair choices.
 - Pavona, Seriatopora, Stylophora (too few test regions) and the massive genera (Dipsastraea, Favites,
   Goniastrea, Platygyra, ...: CoralscapesV2 does not name them).
 
-## Steps and cost (all CPU)
+## Steps and cost
 
-1. Train, R1, test-site gate: minutes. Code `train.py` in this folder; the rule in
-   `src/coralid/` with tests.
+0. **T4, about 15-20 minutes (the lead is asked first):** DinoVdeau features of the 10,543
+   colour-matched CoralscapesV2 regions. On 2026-12-15 Colab refused a GPU (usage limit), so this
+   waits. Until then only A's validation scores may be computed; **nothing is scored on the test
+   sites before B's validation scores exist**.
+1. CPU, minutes: fit A and B, R1 on validation, choose, test-site gate for the chosen one. Code
+   `train.py` in this folder; the rule and the neighbour vote in `src/coralid/` with tests.
 2. If the gate passes: apply the rule to our crops, draw the R2 sample, build the review page.
 3. The lead's pair choices.
 4. R2, then R3 once. Adoption into the pipeline is a separate change.
@@ -139,7 +171,8 @@ changes, by new answer.
 1. Labels that change answers: only those with at least 20 test regions (Pavona, Seriatopora,
    Stylophora no longer change answers). Replaces the open "pool validation and test" question.
 2. Colour: trained on the colour-matched regions. Settles the colour-cast question.
-3. Input: BioCLIP features only (DINOv2-L dropped: no GPU needed). C grid extended with 0.01.
+3. Inputs: two candidates, A (BioCLIP + logistic regression) and B (DinoVdeau + PCA + nearest
+   neighbours, the lead's idea), chosen on validation; DINOv2-L dropped. C grid extended with 0.01.
 4. Order with the Pavona cut-off of 2026-12-15: the rule first, the cut-off after.
 5. Calibration pairs only from the labels that change answers; reference crops from the train sites.
 6. A test-site gate (step 1) before any labelling, so the lead labels only if the rule works on
