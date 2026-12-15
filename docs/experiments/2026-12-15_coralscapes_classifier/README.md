@@ -242,3 +242,20 @@ photos are listed in `exclude_from_R2.csv` and are never used in the blind pair 
 Reading (Claude): A's "acropora" hint fires on our massive and brain corals, so its transfer from
 CoralscapesV2 to our photos is shaky at least for that label. The design is not changed by this look;
 the blind pair choices judge each new answer separately and would drop Acropora if it is mostly wrong.
+
+### Did we apply A wrongly? Sanity check (2026-12-15, `a_sanity.py`, numbers only)
+
+1. **No bookkeeping bug:** CoralscapesV2's validation regions put through the same code path as our
+   crops give exactly the validation recall above (porites 0.76, pocillopora 0.79, acropora 0.47, ...).
+2. **Our features are on the same footing:** norms 1.000 both; median similarity to the nearest
+   CoralscapesV2 train region 0.976 for our crops vs 0.969 for CoralscapesV2's own validation regions
+   (no large gap in BioCLIP's space overall).
+3. **A's label for our crops that BioCLIP names with confidence >= 0.95:** Porites (508) -> porites
+   81%; Pocillopora (148) -> pocillopora 91%; Stylophora (83) -> stylophora 72%; Millepora (286) ->
+   millepora 57%; Acropora (1,015) -> acropora 62%, pocillopora 28%; Platygyra (299) -> brain coral
+   69%, **acropora 27%**; **Goniastrea (80) -> acropora 84%**; Dipsastraea (83) -> other coral 51%,
+   massive 41%.
+
+Reading (Claude): the head is applied correctly and agrees with BioCLIP's confident answers for most
+corals. The failure is specific: CoralscapesV2's "acropora" label absorbs our Goniastrea and part of
+our Platygyra (honeycomb / meandering surfaces), and a quarter of confident Acropora go to Pocillopora.
