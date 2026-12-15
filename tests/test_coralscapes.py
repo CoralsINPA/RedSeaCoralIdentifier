@@ -6,8 +6,10 @@ from coralid.coralscapes import (
     class_rule,
     colony_components,
     combine,
+    decode_window,
     match_colour,
     min_native_area,
+    region_window,
     used_classes,
 )
 from coralid.genera import load_genera
@@ -115,3 +117,31 @@ def test_channel_stats_ignores_unmasked_pixels():
     mask = np.zeros((4, 4), bool)
     mask[:2] = True
     assert np.allclose(channel_stats([img], [mask])[0], 200)
+
+
+def test_window_round_trip_keeps_the_region_and_can_be_cut_again():
+    from coralid.crops import masked_crop
+    from coralid.masks import encode_mask
+
+    frame = np.zeros((1024, 2048, 3), np.uint8)
+    frame[..., 1] = 120
+    mask = np.zeros((1024, 2048), bool)
+    mask[300:700, 500:1300] = True  # 800 x 400 region
+    frame[mask] = [200, 150, 90]
+    w = region_window(frame, encode_mask(mask), [500, 300, 800, 400])
+    img, m = decode_window(w["jpeg"], w["mask_png"])
+    assert max(img.shape[:2]) <= 640 and img.shape[:2] == m.shape
+    assert np.isclose(m.sum(), 800 * 400 * w["scale"] ** 2, rtol=0.03)
+    assert np.allclose(img[m].mean(axis=0), [200, 150, 90], atol=4)
+    crop = masked_crop(img, w["bbox_window"], encode_mask(m))
+    assert crop is not None and crop.shape[1] > crop.shape[0]
+
+
+def test_window_is_clipped_at_the_frame_edge():
+    from coralid.masks import encode_mask
+
+    frame = np.full((512, 512, 3), 50, np.uint8)
+    mask = np.zeros((512, 512), bool)
+    mask[0:100, 0:100] = True
+    w = region_window(frame, encode_mask(mask), [0, 0, 100, 100])
+    assert w["window"][:2] == [0, 0] and w["bbox_window"][:2] == [0.0, 0.0]

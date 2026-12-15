@@ -31,6 +31,10 @@
 
 `score_coralscapes.py`, Colab T4 (about 25 minutes including the 6.75 GB download), after the bootstrap and config cells of `notebooks/02_zero_shot.ipynb` (`BRANCH = "feat/classification"`). Output: `<reports>/bioclip_on_coralscapes_<date>/`.
 
+## Reusable copy of the regions (decided by the lead, 2026-12-15)
+
+The first download went into a runtime's temporary disk and was lost with it, so this run downloaded the 6.75 GB again. To avoid that from now on, `save_regions.py` (run in the same runtime, after the scoring) stores every region on Drive at `CoralsMasking/external_data/coralscapes_v2/`: the square around the region (15% margin, long side at most 640 px) as a JPEG and its mask as a PNG, with its place in the frame (`coralid.coralscapes.region_window`; read back with `decode_window`). The pipeline's crops (masked, masked square) can be cut again from it. Refuses to overwrite.
+
 ## Results
 
 (after the run)

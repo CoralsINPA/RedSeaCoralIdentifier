@@ -12,6 +12,10 @@
 - `channel_stats`, `match_colour`: a global per-channel linear colour shift (CoralscapesV2's mean
   and spread of each channel moved to ours), the same for every region, so colour differences
   between classes are kept (design: `docs/experiments/2026-12-15_bioclip_on_coralscapes/`).
+- `region_window`, `decode_window`: a stored copy of one region, so the 6.75 GB of frames need not
+  be downloaded again: the square around the region (15% margin, long side at most 640 px) as a
+  JPEG, its mask as a PNG, and where it sits in the frame. Any of the pipeline's crops (masked,
+  masked square) can be cut again from it.
 - `combine`: the combination rule. BioCLIP's genus, unless the CoralscapesV2 classifier is sure
   (p >= 0.5) of a class that restricts the genera: then BioCLIP's best genus inside that set, or
   `not_coral` for a soft coral.
@@ -28,7 +32,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from coralid.masks import encode_mask
+from coralid.masks import decode_rle, encode_mask
 from coralid.noncoral import NOT_CORAL
 
 REPO_ID = "josauder/coralscapesV2"
@@ -194,3 +198,57 @@ def match_colour(image: np.ndarray, source: np.ndarray, target: np.ndarray) -> n
     scale = (target[1] / source[1]).astype(np.float32)
     out = (img - source[0].astype(np.float32)) * scale + target[0].astype(np.float32)
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+WINDOW_MARGIN = 0.15
+WINDOW_MAX_SIDE = 640
+
+
+def region_window(
+    frame: np.ndarray,
+    rle: dict,
+    bbox: Sequence[int],
+    margin: float = WINDOW_MARGIN,
+    max_side: int = WINDOW_MAX_SIDE,
+    jpeg_quality: int = 92,
+) -> dict:
+    """The stored copy of one region: a square window around `bbox` (x, y, w, h) in `frame`.
+
+    Returns `window` [x0, y0, x1, y1] (frame pixels, clipped), `scale` (stored / frame
+    pixels), `bbox_window` (the bbox in stored pixels), `jpeg` (the window, RGB) and `mask_png`
+    (the region inside the window, 0 / 255).
+    """
+    x, y, w, h = (int(v) for v in bbox)
+    side = int(round(max(w, h) * (1 + 2 * margin)))
+    cx, cy = x + w / 2, y + h / 2
+    H, W = frame.shape[:2]
+    x0, y0 = max(0, int(round(cx - side / 2))), max(0, int(round(cy - side / 2)))
+    x1, y1 = min(W, x0 + side), min(H, y0 + side)
+    img = np.ascontiguousarray(frame[y0:y1, x0:x1, :3])
+    mask = decode_rle(rle).astype(np.uint8)[y0:y1, x0:x1] * 255
+    scale = min(1.0, max_side / max(img.shape[:2]))
+    if scale < 1.0:
+        size = (max(1, round(img.shape[1] * scale)), max(1, round(img.shape[0] * scale)))
+        img = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
+        mask = cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST)
+    ok1, jpg = cv2.imencode(
+        ".jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, jpeg_quality]
+    )
+    ok2, png = cv2.imencode(".png", mask)
+    if not (ok1 and ok2):
+        raise ValueError("could not encode the window")
+    bw = [(x - x0) * scale, (y - y0) * scale, w * scale, h * scale]
+    return {
+        "window": [x0, y0, x1, y1],
+        "scale": float(scale),
+        "bbox_window": [float(v) for v in bw],
+        "jpeg": jpg.tobytes(),
+        "mask_png": png.tobytes(),
+    }
+
+
+def decode_window(jpeg: bytes, mask_png: bytes) -> tuple[np.ndarray, np.ndarray]:
+    """The stored window as an RGB uint8 image and a boolean mask of the region."""
+    img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    mask = cv2.imdecode(np.frombuffer(mask_png, np.uint8), cv2.IMREAD_GRAYSCALE)
+    return cv2.cvtColor(img, cv2.COLOR_BGR2RGB), mask > 127

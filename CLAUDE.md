@@ -95,6 +95,7 @@ Relevant:
 - `coral_weak_labels_finetuned-bioclip_taxonomy_masked_best.csv` (id `1oB15CLt1FEQfbp4Xai1xlWs-hsiJRYqC`): zero-shot labels for the **50-densest-image sample** (842 crops). "best" is the sample mode (`SAMPLE_MODE = "best"`), not the best configuration.
 - Checkpoint: `CoralSCOP/checkpoints/vit_b_coralscop.pth` (id `1tiN32L4h4A5cIZAf1jeP9q8Euf-9U0Eo`, 382 MB).
 - `cleaned_jsons_filtered` (id `1ATUrW-DLZMxGYio6N-9bqVuonFKkQZK4`): filtered mask JSONs.
+- `external_data/coralscapes_v2/` (root, made 2026-12-15 by `docs/experiments/2026-12-15_bioclip_on_coralscapes/save_regions.py`): CoralscapesV2's 10,543 living-coral regions as stored windows (`regions_<split>.parquet`; read with `coralid.coralscapes.decode_window`), so its 6.75 GB of frames need not be downloaded again.
 - `data_all` (id `1oj6WQ9jNW6vUGe18PyvT5eniaASBGh68`): all source photos. `data_50` (id `1s7ZONaUeHH0BAhnH0UBH8l67X8HrBUq5`): 50-image subset.
 - Colab: CoralMasking https://colab.research.google.com/drive/1sS9aUIWFBk6EP54biw_vGc3n3oyw51H7, WeakClassification https://colab.research.google.com/drive/1hCcbbjEHMtZQEm0TXiYwU0q-E_ZnIX4K, Millepora_Analysis https://colab.research.google.com/drive/18TE7K8VihAIzcgaQ1ULCMBTlHpqtPACS.
 
