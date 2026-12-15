@@ -35,6 +35,30 @@
 
 The first download went into a runtime's temporary disk and was lost with it, so this run downloaded the 6.75 GB again. To avoid that from now on, `save_regions.py` (run in the same runtime, after the scoring) stores every region on Drive at `CoralsMasking/external_data/coralscapes_v2/`: the square around the region (15% margin, long side at most 640 px) as a JPEG and its mask as a PNG, with its place in the frame (`coralid.coralscapes.region_window`; read back with `decode_window`). The pipeline's crops (masked, masked square) can be cut again from it. Refuses to overwrite.
 
-## Results
+## Results (run 2026-12-15, Colab T4, about 55 minutes including the download)
 
-(after the run)
+Drive `<reports>/bioclip_on_coralscapes_2026-12-15/` (predictions and BioCLIP features of both versions, the three tables); log `<reports>/colab_log_bioclip_on_coralscapes_2026-12-15.txt`. 10,543 regions scored, none skipped. Colour stats (mean / std per channel, RGB): CoralscapesV2 93.4, 126.2, 107.7 / 50.7, 48.4, 46.5; ours 134.7, 133.9, 110.6 / 55.5, 52.1, 48.2.
+
+**1. Share of regions given a right genus** (raw / colour-matched; n; 95% interval of the raw share):
+
+| CoralscapesV2 class | n | raw | matched | raw 95% |
+|---|---|---|---|---|
+| pavona | 78 | 0.60 | 0.38 | 0.49-0.70 |
+| millepora | 194 | 0.49 | 0.57 | 0.42-0.55 |
+| porites | 2871 | 0.39 | 0.30 | 0.37-0.41 |
+| seriatopora | 24 | 0.38 | 0.50 | 0.21-0.57 |
+| acropora (+ table) | 1474 | 0.37 | 0.41 | 0.35-0.40 |
+| lobophylliidae (Acanthastrea or Lobophyllia) | 477 | 0.37 | 0.38 | 0.33-0.42 |
+| stylophora | 149 | 0.34 | 0.30 | 0.27-0.42 |
+| pocillopora | 1017 | 0.07 | 0.06 | 0.06-0.09 |
+| galaxea | 90 | 0.03 | 0.03 | 0.01-0.09 |
+
+**2. Where the answers go (raw):** Porites is called Millepora 29%; Pocillopora goes to Acropora 19%, Echinopora 16%, Stylophora 13%; Galaxea to Echinopora 30%, Pavona 28%. The mixed classes go mostly to Pavona, Millepora and Echinopora: massive 25 / 23 / 15%, encrusting 28 / 22 / 27% (Pavona / Millepora / Echinopora), brain coral to Platygyra 43%. Soft corals get hard-coral genera: xeniidae Pavona 37%, leather coral Stylophora 67%, nephtheidae Millepora 38%.
+
+**3. Where answers come from (raw):** of 1,748 Pavona answers, 47 are CoralscapesV2 Pavona (2.7%); the rest come from massive 22%, xeniidae 13%, encrusting 12%, porites 10%. Of 1,443 Porites answers, 77% are CoralscapesV2 Porites. Lobophyllia answers: 39% lobophylliidae; Acanthastrea: 20%.
+
+**4. Colour:** the answer is the same in both versions for only 54% of regions. The shift did not help overall: Porites and Pavona fell, Millepora, Acropora and Seriatopora rose; Pavona answers fell from 1,748 to 994.
+
+**5.** Flagged `uncertain`: 288 raw, 377 matched.
+
+**Reading (Claude):** on another Red Sea dataset, our naming step gives the right genus for a third to a half of the colonies of the genera that can be checked, Pocillopora and Galaxea almost never. Pavona and Millepora act as fallbacks: ambiguous massive, encrusting and soft corals go there, which explains our 16x excess of Pavona. Porites answers are mostly right (77%) but most Porites colonies are missed. The answers depend strongly on colour. Limits as stated above (other camera and sites, hand-drawn regions, no gatekeeper; precision depends on CoralscapesV2's class mix).
