@@ -292,3 +292,21 @@ Our crops without the Acropora hint: 1,125 answers changed (Pocillopora 553, not
 100, Lobophyllia 52, Millepora 47, Acanthastrea 39, Galaxea 18). Pocillopora 2.9% -> 8.1% of genus
 answers (survey 2.1%); Acropora 17.5% -> 15.0% (survey 13.5%); survey distance 0.210 -> 0.231
 (0.256 with the Acropora hint).
+
+### Step 0 and step 1 (2026-12-16, `notebooks/explore/coralscapes_hint.ipynb`, T4)
+
+**Step 0, DinoVdeau features:** parity check: three of our crops through the new code path give
+cosine 1.0000 with the features stored on 2026-10-14 (same model, crop and preprocessing). 10,543
+CoralscapesV2 regions encoded (1024 numbers each) in 1,013 s; `dinovdeau_features_matched.npz`.
+
+**Step 1, choice on the validation sites (test sites not read):**
+
+| candidate | best setting | validation macro-F1 |
+|---|---|---|
+| A: BioCLIP + logistic regression | C = 0.1 | 0.682 |
+| B: DinoVdeau + PCA + nearest neighbours | d = 64, k = 5 | 0.647 |
+| **C: mean of A and B** | | **0.737** |
+
+B by setting (d / k: F1): 32/5 0.616, 32/15 0.582, 32/31 0.549, 64/5 0.647, 64/15 0.613,
+64/31 0.589, 128/5 0.631, 128/15 0.614, 128/31 0.602. **Chosen: C** (more than 0.01 above A).
+Files: `ABC_validation.csv`, `B_validation_by_setting.csv`, `ABC_choice.json`.
