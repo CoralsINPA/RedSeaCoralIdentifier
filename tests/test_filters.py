@@ -321,3 +321,15 @@ def test_is_sharp_enough_has_no_default_threshold():
     )
     with pytest.raises(TypeError):
         is_sharp_enough(np.zeros((8, 8, 3), np.uint8))  # type: ignore[call-arg]
+
+
+def test_fragment_parents_lists_every_removed_mask_a_kept_one_lies_in():
+    from coralid.filters import fragment_parents
+
+    shape = (100, 100)
+    big = make_annotation(rect_mask(shape, 0, 80, 0, 80), 1)
+    other_big = make_annotation(rect_mask(shape, 0, 90, 0, 60), 2)
+    frag = make_annotation(rect_mask(shape, 10, 40, 10, 40), 3)  # inside both
+    edge = make_annotation(rect_mask(shape, 60, 100, 60, 100), 4)  # 16/40x40 inside 1: no
+    out = fragment_parents([big, other_big, frag, edge], kept_ids=[3, 4], removed_ids=[1, 2])
+    assert out == {3: [1, 2], 4: []}

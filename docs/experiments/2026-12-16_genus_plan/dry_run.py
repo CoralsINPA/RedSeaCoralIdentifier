@@ -146,6 +146,9 @@ def main(steps):
                     changed[["uid"]].to_csv(step_folder / "stage2_K7_sample_uids.csv", index=False)
                 run(HERE / "k7_sheet.py", {**env, "STEP_FOLDER": step_folder})
                 assert cv2.imread(str(step_folder / "K7_sheet.jpg")) is not None
+        if "s1" in steps:
+            run(HERE.parent / "2026-12-16_fragments" / "s1_fragments.py", env)
+            assert sorted(cfg.reports_dir.glob("fragments_*/summary.json"))
         if "session1" in steps:
             run(SESSION / "session1.py", {**env, "V2_STORE": store, "N_PARITY": 10})
             parts = sorted((cfg.reports_dir / "genus_session1_parts").iterdir())
@@ -164,4 +167,4 @@ def main(steps):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["counts", "step1", "k7", "session1", "session2"])
+    main(sys.argv[1:] or ["counts", "step1", "k7", "s1", "session1", "session2"])

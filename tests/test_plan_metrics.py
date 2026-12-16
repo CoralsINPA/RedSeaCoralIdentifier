@@ -202,3 +202,12 @@ def test_stage2_rules():
     # newly answered crops can push the 40% trigger even when the changed share is below it
     assert stage2_verdict(0.21, 0.20, 0.30, trigger_share=0.42)["status"] == "K7 needed"
     assert stage2_verdict(0.21, 0.20, 0.30, trigger_share=0.38)["status"] == "passed"
+
+
+def test_mix_distance_is_half_the_l1_gap_of_the_two_mixes():
+    from coralid.plan_metrics import mix_distance
+
+    a = pd.Series(["Porites", "Porites", "Acropora", "not_coral"])
+    b = pd.Series(["Porites", "Acropora"])
+    assert mix_distance(a, b, GENERA) == pytest.approx(0.5 * (abs(2 / 3 - 0.5) + abs(1 / 3 - 0.5)))
+    assert mix_distance(a, a, GENERA) == 0.0

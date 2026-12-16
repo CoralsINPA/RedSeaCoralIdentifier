@@ -156,3 +156,35 @@ def is_sharp_enough(crop: np.ndarray, threshold: float) -> bool:
     80 in the settings). Pass `FilterConfig.sharpness_cutoff`, which follows `sharpness_crop`.
     """
     return bool(laplacian_variance(crop) >= threshold)
+
+
+def fragment_parents(
+    annotations: Sequence[Annotation],
+    kept_ids: Sequence[int],
+    removed_ids: Sequence[int],
+    containment_thresh: float = 0.80,
+) -> dict[int, list[int]]:
+    """For each kept mask, the removed larger masks it lies inside (genus plan, side check S1).
+
+    A kept mask K is a fragment of a removed mask L when L is larger, their boxes meet and
+    `|K & L| / K["area"] >= containment_thresh` (the containment filter's own test). Unlike
+    the manifest's `contained_by_smaller`, which names only the first smaller mask that removed
+    L, this lists every kept mask inside every removed one. Returns kept id -> parent ids
+    (an empty list for a kept mask that is no fragment).
+    """
+    by_id = {int(a["id"]): a for a in annotations}
+    out: dict[int, list[int]] = {}
+    for k in kept_ids:
+        small = by_id[int(k)]
+        parents = []
+        for r in removed_ids:
+            large = by_id[int(r)]
+            if large["area"] <= small["area"] or small["area"] <= 0:
+                continue
+            if bbox_intersection(small["bbox"], large["bbox"]) == 0:
+                continue
+            shared = rle_intersection_area(small["segmentation"], large["segmentation"])
+            if shared / small["area"] >= containment_thresh:
+                parents.append(int(r))
+        out[int(k)] = parents
+    return out

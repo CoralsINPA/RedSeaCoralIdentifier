@@ -339,3 +339,11 @@ def stage2_verdict(
     else:
         status = "passed"
     return {"k5_change": k5_after - k5_before, "k5_holds": k5_ok, "status": status}
+
+
+def mix_distance(a: pd.Series, b: pd.Series, genera: Sequence[str]) -> float:
+    """Total variation distance between the genus mixes of two answer series (0 to 1), over
+    `genera` (answers outside them are ignored): the survey-distance measure between two groups."""
+    pa = a[a.isin(list(genera))].value_counts(normalize=True).reindex(list(genera), fill_value=0)
+    pb = b[b.isin(list(genera))].value_counts(normalize=True).reindex(list(genera), fill_value=0)
+    return float(0.5 * (pa - pb).abs().sum())
