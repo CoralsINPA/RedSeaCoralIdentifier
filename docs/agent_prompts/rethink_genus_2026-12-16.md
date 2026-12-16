@@ -57,9 +57,8 @@ find.
 
 Clone the repo (branch `feat/classification`) and read the code, not just the docs: the docs say
 what we meant to do, the code says what actually happens to a crop. Trace one crop end to end and
-check every step against the docs and against how the models expect their input:
-
-All modules are in `src/coralid/`.
+check every step against the docs and against how the models expect their input. All modules
+are in `src/coralid/`:
 
 - **Settings:** `config.py` (every setting with its default: paths, SAM, filters, crop, zero-shot
   model and prompt set) and `jobs.py` (how the commands wire them), with
