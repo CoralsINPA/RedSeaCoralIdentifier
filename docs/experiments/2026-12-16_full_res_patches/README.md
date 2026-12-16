@@ -62,4 +62,33 @@ scores): runs end to end.
 
 ## Results
 
-Step 0: not run yet.
+### Step 0 (run 2026-12-16, Colab CPU, about 13 min for the windows + 12 min for photo sizes)
+
+Log: `<reports>/colab_log_full_res_patches_2026-12-16.txt`; tables in
+`<reports>/full_res_patches_2026-12-16/`.
+
+**STOP by the rule: 10.4% of the 10,626 genus answers hold a 512 px window (bar 25%).** The
+seven look-alike genera: 12.3% of 3,064.
+
+| Answer | Crops | >= 1 window | >= 2 windows | Median short side (frame px) | More detail than today | >= 1.5x more |
+|---|---|---|---|---|---|---|
+| all | 10,626 | 10.4% | 4.7% | 289 | 20.1% | 6.5% |
+| look-alike (7 genera) | 3,064 | 12.3% | 5.6% | 295 | 22.8% | 8.5% |
+| Acropora | 1,862 | 21.9% | 10.7% | 413 | 41.2% | 14.6% |
+| Dipsastraea | 1,553 | 21.6% | 10.3% | 383 | 37.2% | 14.4% |
+| Favites | 443 | 0.9% | 0.2% | 222 | 1.4% | 0 |
+| Goniastrea | 202 | 1.0% | 0 | 272 | 6.9% | 0 |
+| Lobophyllia | 122 | 0 | 0 | 208 | 0.8% | 0 |
+
+(All 19 answered genera in `step0_summary.csv`.)
+
+**What it says:**
+- Most colonies are small in the mask frame (median short side 289 px), so today's crop is shrunk
+  only about 1.4x to 224 px. A 512 px window is larger than most colonies; it gives more detail than
+  today's crop for only 20% of answers.
+- **Every photo is larger than its mask frame** (1,714 of 1,714): originals have a long side of
+  3,648 px (1,031 photos), 4,000 (216) or 4,608 (467), median scale 1.43 to the 2,560 px frame. The
+  pipeline works on photos shrunk by 1.4-1.8x before anything else; that detail has never been used.
+
+Not done (stopped by the rule). Any variant from here (e.g. smaller windows cut from the original
+photos) is designed **after** seeing these numbers and is recorded as such.
