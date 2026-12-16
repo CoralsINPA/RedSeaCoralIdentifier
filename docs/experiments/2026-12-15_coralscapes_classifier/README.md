@@ -385,3 +385,28 @@ with it. Right: an in-set row answered with the expert's genus; a soft-coral row
 A rule is kept only if fixed > broken (no change on the set = no evidence = not kept). With the kept
 rules together, the in-set rows must have at most 15 wrong (today 15), else none is kept. The survey
 mix is reported beside it as supporting evidence. The design is dry-run tested on made-up data.
+
+### Step 7, each rule on Assaf's set, scored once (2026-12-16, `assaf_rules.py`): **no rule kept**
+
+| rule | Assaf rows changed | fixed | broken | kept |
+|---|---|---|---|---|
+| porites | 0 | 0 | 0 | no |
+| pocillopora | 1 | 0 | 0 | no |
+| lobophylliidae | 0 | 0 | 0 | no |
+| millepora | 2 | 0 | **2** | no |
+| galaxea | 0 | 0 | 0 | no |
+| soft coral | 1 | 0 | 0 | no |
+
+Changes: Pocillopora rule, IMG_8891#39 Acropora -> Pocillopora (expert: Litophyton, a soft coral;
+neither answer right); Millepora rule, IMG_4320#33 and IMG_7054#35 Seriatopora -> Millepora (expert:
+Seriatopora both, so two right answers broken); soft-coral rule, IMG_8931#63 Lobophyllia -> not_coral
+(expert: Acanthastrea, a hard coral; wrong before, set aside after). None of Assaf's 4 soft corals was
+set aside by the soft-coral rule. In-set rows unchanged: 35 exact, 1 set aside, 15 wrong.
+
+**Verdict: candidate C is not adopted.** On the only expert genus set from Eilat it fixes nothing and
+breaks two answers, although it was far better than BioCLIP on CoralscapesV2's own test sites (+47
+points). The lead's soft-coral check (step 5) is no longer needed: the soft-coral rule failed here.
+
+Reading (Claude): the classifier learned CoralscapesV2's photos well but does not carry over to Eilat
+(also seen in the survey mix: Pocillopora 4x its survey share). Assaf's set is small and was drawn
+mostly from confident crops, so it is a weak test of gains, but it gives no sign of any.
