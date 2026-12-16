@@ -47,7 +47,9 @@ find.
 6. `docs/experiments/2026-12-14_classification_plan/`, `2026-12-15_coralscapes_classifier/`,
    `2026-12-16_full_res_patches/` (the last three genus attempts) and
    `docs/experiments/2026-12-14_expert_errors/` (the 15 errors).
-7. `docs/agent_memory/README.md` ("Current understanding") and the 2026-12-16 session notes.
+7. `docs/agent_memory/README.md` ("Current understanding"), the 2026-12-16 session notes,
+   `docs/agent_memory/assaf_review_confusion_matrix.md` (where v1 went wrong on Assaf's review) and
+   `docs/agent_memory/pipeline_history.md`.
 8. The 2026-12-06 literature sweep: `docs/agent_memory/sessions/2026-12-06_literature_sweep_label_free.md`
    (don't redo it; update it where newer work exists).
 
@@ -57,21 +59,46 @@ Clone the repo (branch `feat/classification`) and read the code, not just the do
 what we meant to do, the code says what actually happens to a crop. Trace one crop end to end and
 check every step against the docs and against how the models expect their input:
 
-- **Photo and mask:** `src/coralid/images.py` (the 2,560 px frame), `masks.py`,
-  `segmentation.py`, `configs/iou60_sta55_pts32.yaml`; CoralSCOP in `third_party/CoralSCOP`
-  (`git submodule update --init`).
+All modules are in `src/coralid/`.
+
+- **Settings:** `config.py` (every setting with its default: paths, SAM, filters, crop, zero-shot
+  model and prompt set) and `jobs.py` (how the commands wire them), with
+  `configs/iou60_sta55_pts32.yaml`.
+- **Photo and mask:** `images.py` (the 2,560 px frame), `masks.py`, `segmentation.py`; CoralSCOP in
+  `third_party/CoralSCOP` (`git submodule update --init`); `orientation.py` (portrait photos, which
+  the legacy code mis-cut; why only the expert set's landscape rows count) and `portrait_impact.py`.
 - **Filters and crop:** `filters.py`, `manifest.py`, `crops.py` (padding, black background).
 - **Model input and scoring:** `encoders.py` (the open_clip preprocessing: resize and centre crop),
   `zero_shot.py` (how text and image features become probabilities, the temperature),
   `genera.py` and `configs/genera.yaml` (labels and every prompt set), `baseline.py`, `batch.py`.
-- **After scoring:** `postprocess.py`, `gatekeeper.py` (and the training script in
-  `docs/experiments/2026-12-14_usable_classifier/`), `evaluation.py`, `predictions.py`,
-  `label_free.py`.
+- **After scoring:** `postprocess.py`; `gatekeeper.py` and its training script
+  `docs/experiments/2026-12-14_usable_classifier/train_usable.py`; its inputs come from
+  `focus.py` (blur measures) and `noncoral.py` (DinoVdeau's non-coral call, replaced by the gatekeeper;
+  its scoring script `docs/experiments/2026-12-12_noncoral/score_margins.py` made the 31 head scores
+  the gatekeeper uses as features); `gate.py` (the rejected distractor-prompt gate).
+- **Scoring against the expert set and the survey:** `evaluation.py`, `predictions.py`,
+  `reports.py` (genus mix against the survey), `label_free.py` (survey distance).
+- **Other models' features** (outside the pipeline, `src/coralid/explore/`): `dino.py` (DINOv2 and
+  DinoVdeau encoders, used by the gatekeeper and the CoralscapesV2 classifier), `head.py`
+  (DinoVdeau's own 31-class head), `embed.py`, `clustering.py` and `analysis.py` (the October
+  clustering: DINO features separate growth forms, not genera; see `docs/clustering_results.md`).
+- **Training with labels, if any appear:** `probe.py` and `probe_labels.py` (a linear probe on the
+  stored embeddings; never run on enough labels), notebook `notebooks/04_supervised_probe.ipynb`.
+- **Blind genus review tools** (built, never used for genus, since I can't judge it):
+  `genus_audit.py`, `review_export.py`, `review_scoring.py`, `review_source.py`, `labeling.py`,
+  notebook `notebooks/03_expert_review.ipynb`.
 - **Recent experiments:** `coralscapes.py`, `coralscapes_hint.py`, `answer_rules.py`, `patches.py`.
-- **The notebooks** that run it all: `notebooks/02_zero_shot.ipynb` and the legacy
-  `notebooks/legacy/weak_classification.ipynb` the pipeline was ported from.
+- **The notebooks** that run it all: `notebooks/01_segment_and_filter.ipynb`,
+  `notebooks/02_zero_shot.ipynb`, and the legacy `notebooks/legacy/weak_classification.ipynb` (the
+  zero-shot path) and `notebooks/legacy/CoralMasking.ipynb` (segmentation, DINO features) the
+  pipeline was ported from.
 - **How ReefNet fine-tuned BioCLIP** (their GitHub code and model card): compare their image
   preprocessing, prompt format and label strings with ours.
+
+Plumbing you can skip: `cli.py`, `__main__.py`, `colab.py`, `_atomic.py`, `funnel.py`, `viz.py`,
+`viz_plots.py`, `mask_compare.py`, `parity*.py` (the check against the legacy notebooks), and the
+notebooks `parity_check.ipynb`, `05_millepora.ipynb`, `explore/embeddings.ipynb`,
+`legacy/Millepora_Analysis.ipynb`.
 
 Write down anything that differs from what the docs say, any bug, and any choice that may hurt genus
 naming (for example: the crop format versus what BioCLIP was fine-tuned on, the prompt strings
@@ -126,7 +153,10 @@ Each lesson with where its evidence and code are. The index of all attempts is
   - Docs: `docs/output_decisions.md` (each step with its evidence);
     `docs/agent_memory/sessions/2026-12-07_label_free_round1.md` (merge, groups);
     `docs/experiments/2026-12-13_blind_check/README.md` (the output measured blind);
-    `docs/experiments/2026-12-14_usable_classifier/README.md` (the gatekeeper).
+    `docs/experiments/2026-12-14_usable_classifier/README.md` (the gatekeeper), and the steps that
+    led to it: `docs/experiments/2026-12-11_dinovdeau_head/`, `2026-12-11_dinovdeau_label_check/`,
+    `2026-12-11_coral_audit/`, `2026-12-12_noncoral/`, `2026-12-11_blur_measures/`,
+    `2026-12-13_blur_classifier/`, and `docs/blur_filter.md`.
   - Code: `src/coralid/postprocess.py` (`merge_genera`, `add_group_answer`, `set_aside_unsure`,
     `finalize`), `src/coralid/gatekeeper.py` (`route_gatekeeper`) and its training script
     `docs/experiments/2026-12-14_usable_classifier/train_usable.py`.
