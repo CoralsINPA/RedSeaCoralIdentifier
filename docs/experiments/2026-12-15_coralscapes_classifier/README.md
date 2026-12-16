@@ -161,7 +161,7 @@ changes, by new answer.
 
 ## Steps and cost
 
-Run from `notebooks/05_coralscapes_hint.ipynb` (one cell per step).
+Run from `notebooks/explore/coralscapes_hint.ipynb` (one cell per step).
 
 0. **T4, about 15-20 minutes (the lead is asked first; `v2_dinovdeau.py`):** DinoVdeau features of the 10,543
    colour-matched CoralscapesV2 regions. On 2026-12-15 Colab refused a GPU (usage limit), so this
