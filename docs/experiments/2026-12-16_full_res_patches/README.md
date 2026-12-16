@@ -98,5 +98,20 @@ seven look-alike genera: 12.3% of 3,064.
   size, hundreds per photo. So crops and windows could be cut from the original photo by scaling the
   mask and bbox up, without segmenting again.
 
-Not done (stopped by the rule). Any variant from here (e.g. smaller windows cut from the original
+### Step 0b: the same crops, cut from the original photo? (designed after step 0, rule fixed before running)
+
+Idea (the lead's question, after step 0): keep today's crop exactly (whole colony, black
+background, same framing BioCLIP already sees), but cut it from the original photo instead of the
+shrunk one. It adds real detail only where today's crop is **enlarged** to reach 224 px (its padded
+short side under 224 px in the mask frame); bigger crops are shrunk to 224 px either way.
+
+`step0b_enlarged_share.py` (CPU, seconds; reads step 0's tables only). Real-detail gain per crop =
+min(padded short side x photo scale, 224) / min(padded short side, 224).
+
+**Rule (fixed now): design the original-photo crop only if at least 20% of genus answers, either
+all of them or the seven look-alike genera, gain 1.3x or more real detail.** Otherwise stop.
+
+### Not done
+
+Windows (stopped by step 0's rule). Any variant from here (e.g. smaller windows cut from the original
 photos) is designed **after** seeing these numbers and is recorded as such.
