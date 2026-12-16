@@ -161,11 +161,13 @@ changes, by new answer.
 
 ## Steps and cost
 
-0. **T4, about 15-20 minutes (the lead is asked first):** DinoVdeau features of the 10,543
+Run from `notebooks/05_coralscapes_hint.ipynb` (one cell per step).
+
+0. **T4, about 15-20 minutes (the lead is asked first; `v2_dinovdeau.py`):** DinoVdeau features of the 10,543
    colour-matched CoralscapesV2 regions. On 2026-12-15 Colab refused a GPU (usage limit), so this
    waits. Until then only A's validation scores may be computed; **nothing is scored on the test
    sites before B's and C's validation scores exist**.
-1. CPU, minutes: fit A and B, form C, R1 on validation, choose, test-site gate for the chosen one. Code
+1. CPU, minutes: fit A and B, form C, R1 on validation, choose (`choose.py`), test-site gate for the chosen one. Code
    `train.py` in this folder; the rule and the neighbour vote in `src/coralid/` with tests.
 2. If the gate passes: apply the rule to our crops, draw the R2 sample, build the review page.
 3. The lead's pair choices.
