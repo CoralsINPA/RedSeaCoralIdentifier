@@ -6,6 +6,7 @@ This folder holds project memory and conclusions that should outlive a single ag
 
 1. **Current understanding** (below): the short version, updated every session. **`docs/attempts_log.md`** lists every attempt (successful or failed) with its status and code; read it before trying something.
 2. `sessions/`, newest first: what each session did, verified and concluded.
+   - `sessions/2026-12-16_pavona_and_coralscapes_classifier.md`: Pavona set aside below 0.95 (adopted); answer rules, the Pavona look and the none-of-these regression (rejected); the CoralscapesV2 classifier (A, B, C; +47 points on its test sites, nothing on Assaf's set: not adopted); lessons on working with the lead.
    - `sessions/2026-12-07_label_free_round1.md`: Favia merge, look-alike groups, square-padded crops, rescore; how the expert crops were chosen.
    - `sessions/2026-12-14_usable_classifier.md`: the usable-crop classifier, its (non-blind) test, the mask check, Assaf's set, adoption as the gatekeeper; lessons on labelling load.
    - `sessions/2026-12-14_blind_check.md`: the blind check of the output and the blur classifier's result.
@@ -37,7 +38,11 @@ The snapshots were imported from the claude.ai project memory on 2026-10-11.
 
 ## Current understanding
 
-**December 2026 (updated 2026-12-14). Start with `docs/handoff_2026-12-14.md`; what the pipeline answers and why: `docs/output_decisions.md`.**
+**December 2026 (updated 2026-12-16). Start with `docs/handoff_2026-12-16.md`; what the pipeline answers and why: `docs/output_decisions.md`. Branch `feat/classification` (no PR yet).**
+- **Pipeline now:** ... -> Favia merge -> close calls flagged `uncertain` (genus kept) -> **Pavona answered only at P >= 0.95, else unidentifiable (adopted 2026-12-15)** -> gatekeeper (answers 70.9%) -> low-reliability flag. Assaf 35 / 1 / 15; Pavona 0.37% of answers (survey 0.4%).
+- **CoralscapesV2 classifier not adopted (2026-12-16):** the mean of BioCLIP + logistic regression and DinoVdeau + 5 nearest neighbours gained +47 points on CoralscapesV2's own test reefs, but on Eilat it inflated Pocillopora (2.9% -> 8.3% vs survey 2.1%) and on Assaf's set fixed nothing and broke 2 answers. Transfer from another dataset to Eilat is the bottleneck; check it early.
+- **Rejected 2026-12-15:** swapping unsure Pavona / Millepora answers for the runner-up (mostly wrong), a "none of these" regression (signal below the bar), a Millepora cut-off (no precision gain).
+- **The lead cannot validate genus** (not an expert); genus evidence on Eilat is Assaf's set only (about 20 of its rows bear on the genera CoralscapesV2 covers).
 - **Gatekeeper adopted (lead, 2026-12-14, later that day):** `coralid.gatekeeper`, one usable-crop classifier (DINOv2-L + DinoVdeau scores + blur + CoralSCOP mask scores + BioCLIP confidence; trained on 320 labels) decides which crops are answered, in place of the non-coral call and blur routing (kept for comparison). It answers 70.9% of the run; usable coral among answers 62.8% vs 55.8% on 200 fresh crops (descriptive, not blind); Assaf's set 35 exact / 1 set aside / 15 wrong. About a third of coral masks are partial, but masks are not the main source of junk: no re-segmentation. **Next is classification**: the 15 expert errors are clear corals misnamed.
 - **Decisions earlier on 2026-12-14 (lead):** the non-coral call adopted provisionally, blur 0.055 kept, no blur classifier, Pavona / Montipora / Echinopora / Leptastrea answers flagged `low_reliability` (still applied). The first two were superseded by the gatekeeper the same day.
 - **Blind check (2026-12-14):** 54.7% (48-61%) of genus answers fall on usable living hard coral (lead's blind labels, 200 fresh crops); the non-coral call adds +5 points but sets aside 13% of living hard coral (36% of its flags are living hard coral). Blur classifier: nothing cleared its bar; DINOv2-L embeddings are the best blur score seen (AUC 0.78-0.82 vs 0.69-0.77 for `lap_norm_224`), unconfirmed.
