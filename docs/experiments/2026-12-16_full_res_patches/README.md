@@ -111,6 +111,17 @@ min(padded short side x photo scale, 224) / min(padded short side, 224).
 **Rule (fixed now): design the original-photo crop only if at least 20% of genus answers, either
 all of them or the seven look-alike genera, gain 1.3x or more real detail.** Otherwise stop.
 
+**Result (run 2026-12-16, Colab CPU, seconds; `<reports>/full_res_patches_2026-12-16/step0b_by_genus.csv`):
+STOP by the rule.** 19.4% of genus answers are enlarged today (look-alike genera 20.4%), but only
+**3.7%** gain 1.3x or more real detail from the original photo (look-alike **4.2%**; bar 20%).
+Median gain among the enlarged crops 1.13x. The enlarged crops sit just under 224 px (the area
+filter keeps nothing much smaller), so the original's extra pixels reach the 224 px cap at once.
+Exception noted, not acted on: Lobophyllia, 45.9% enlarged, 17.2% gaining 1.3x (122 answers).
+
+**Conclusion for option 2:** the 2,560 px shrink costs BioCLIP little with today's crops, and 512 px
+windows fit too few colonies. The remaining route to more detail is zooming in (small windows at
+full resolution), which moves away from how BioCLIP was fine-tuned; not designed.
+
 ### Not done
 
 Windows (stopped by step 0's rule). Any variant from here (e.g. smaller windows cut from the original
