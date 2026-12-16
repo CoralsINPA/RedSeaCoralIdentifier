@@ -333,3 +333,19 @@ before). Share of test regions given a right genus, BioCLIP alone -> with the hi
 Files: `test_gate.json`, `test_gate_by_class.csv`, `test_gate_per_label.csv`. The test sites are now
 spent. This is CoralscapesV2's own photos; whether it carries over to ours is step R2 (the lead's
 blind pair choices), then R3 (Assaf's set, once).
+
+### Step 3, candidate C on our crops vs the survey (2026-12-16, `c_on_ours.py`; numbers only)
+
+- **Answers changed vs today's pipeline: 1,113 (10.5% of 10,626 genus answers):** Pocillopora 571,
+  not_coral 344, Porites 102, Acanthastrea 34, Lobophyllia 27, Millepora 19, Galaxea 16.
+- Most common changes: Acropora -> Pocillopora 302, Stylophora -> Pocillopora 101, Stylophora ->
+  not_coral 74, Acropora -> not_coral 50, Hydnophora -> not_coral 46, Porites -> not_coral 41.
+- Genus mix, % of genus answers (survey / today / with C): Pocillopora 2.1 / 2.9 / **8.3**;
+  Acropora 13.5 / 17.5 / 14.5; Stylophora 12.3 / 9.7 / **8.2**; Porites 3.9 / 9.0 / 9.6; Echinopora
+  5.1 / 7.2 / 6.7; Hydnophora 4.6 / 3.1 / 2.4; Galaxea 1.0 / 0.1 / 0.3; the rest within 0.5 points.
+- **Survey distance: today 0.210, with C 0.233** (A alone, no Acropora hint: 0.231).
+
+Reading (Claude): on our photos C behaves like A: most of its effect is turning Acropora and
+Stylophora into Pocillopora (now 4x its survey share) and sending some hard-coral answers to
+not_coral. Stylophora, the survey's third commonest genus, loses answers. Whether those changes are
+right is what the blind pair choices measure; the survey says many of the new Pocillopora are not.
