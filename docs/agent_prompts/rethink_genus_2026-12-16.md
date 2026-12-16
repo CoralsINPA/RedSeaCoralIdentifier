@@ -1,0 +1,135 @@
+# Prompt: rethink genus classification (research, then a proposal)
+
+Paste everything below the line into a new session in the claude.ai Corals Project (or a Claude
+Code session with the repo attached).
+
+---
+
+I want you to step back and rethink how we can improve **genus classification** in my Red Sea coral
+project. Take your time. This is a research and thinking task, not an implementation task: read the
+code and the record of what we did, search the literature and the web (web search, alphaXiv,
+GitHub, Hugging Face, Papers with Code, Google Scholar / Semantic Scholar), and come back with a
+small number of well-argued proposals. Look things up yourself; don't ask me for anything you can
+find.
+
+## The project in brief (December 2026)
+
+- **Goal:** name the coral genus of each colony in about 1,700 daylight survey photos from Eilat
+  (northern Red Sea) for the Israel Nature and Parks Authority (INPA). Volunteer project through the
+  Menasim nonprofit. Assaf Zvuloni (INPA) is the domain expert; I am **not** a coral expert.
+- **Code:** public repo `CoralsINPA/RedSeaCoralIdentifier`, package `coralid`, working branch
+  `feat/classification` (never push to `main`; branch + PR only, merging is my call). Data lives on
+  a shared Google Drive (`CoralsMasking`), reachable with the Drive tools; Colab notebooks run there.
+- **Pipeline now:** CoralSCOP (SAM with coral weights) masks -> filters -> 16,080 crops -> BioCLIP
+  fine-tuned by ReefNet (`ReefNet/finetuned-bioclip`, ViT-B/16), zero-shot over **20 hard-coral
+  genera** with taxonomy prompts -> Favia merged into Dipsastraea -> close calls inside look-alike
+  groups flagged "uncertain" (the genus stays the answer) -> Pavona answered only at P >= 0.95 -> a
+  "gatekeeper" classifier decides which crops get an answer (70.9%; the rest are not coral or too
+  blurred) -> a low-reliability flag on Pavona, Montipora, Echinopora, Leptastrea. 10,626 genus
+  answers. **The output must be a genus** (my decision), never a group.
+- **How good it is:** Assaf's expert set (51 scorable rows on landscape photos): 35 right, 1 set
+  aside, 15 wrong. Genus mix against INPA's survey counts: total variation distance 0.210.
+- **The 15 wrong answers** (looked at one by one on 2026-12-14, so they are no longer a blind test
+  for rules chosen because of them): 8 are confident mix-ups inside the look-alike groups on mostly
+  clear crops (massive: Dipsastraea, Favites, Goniastrea, Leptastrea, Cyphastrea; lobophylliid:
+  Acanthastrea, Lobophyllia); 5 are poor crops (photo edge, shadow, mask off the coral); Porites is
+  missed twice with near-zero probability.
+
+## Read first, in this order
+
+1. `CLAUDE.md` (layout, Drive map, rules).
+2. `docs/handoff_2026-12-16.md` (state, everything tried 14-16 December, links).
+3. `docs/output_decisions.md` (what the pipeline answers and the evidence for each step).
+4. `docs/algorithm_ideas.md`: "Assets and evidence", "External labelled data", "Genus plan without
+   new expert labels", and the 2026-12-06 label-free plan.
+5. **`docs/attempts_log.md`: every attempt with its result.** Don't propose something listed there
+   unless you have a new reason, and say what the reason is.
+6. `docs/experiments/2026-12-14_classification_plan/`, `2026-12-15_coralscapes_classifier/`,
+   `2026-12-16_full_res_patches/` (the last three genus attempts) and
+   `docs/experiments/2026-12-14_expert_errors/` (the 15 errors).
+7. `docs/agent_memory/README.md` ("Current understanding") and the 2026-12-16 session notes.
+8. The 2026-12-06 literature sweep: `docs/agent_memory/sessions/2026-12-06_literature_sweep_label_free.md`
+   (don't redo it; update it where newer work exists).
+
+## What we learned the hard way (details in the attempts log)
+
+- **Moving a classifier from another dataset to Eilat fails.** A CoralscapesV2 classifier gained +47
+  points on CoralscapesV2's own held-out reefs and fixed nothing on Assaf's set (it broke 2 answers
+  and inflated Pocillopora). Anything trained elsewhere must be checked on Eilat early.
+- **Re-ranking BioCLIP's own scores doesn't help:** answer rules (swap to the runner-up), a "none of
+  these" regression, prompt sets (WoRMS families, ReefNet style), square-padded crops (worse).
+- **More resolution is not the lever:** colonies are small (median short side 289 px in the
+  2,560 px frame), so 512 px windows fit only 10% of answers, and cutting crops from the original
+  photos (1.4-1.8x larger) adds real detail to under 4%.
+- **ReefNet's other models** (BEiT, ViT, fine-tuned 8B vision-language models) do no better than our
+  BioCLIP on ReefNet's Red Sea test (Al-Wajh) in their own paper.
+- What worked: the Favia merge, flagging close calls, and the gatekeeper (removing non-coral and
+  blurred crops), i.e. cleaning, not better naming.
+
+## Hard constraints
+
+- **No more expert labels will come.** Assaf's 51 rows are the only genus test on Eilat: never train,
+  tune or choose a cut-off on them; score once, after a choice is fixed. It can only show a change of
+  about 15+ points clearly.
+- I can label only what a non-expert can see: usable / hard coral / soft coral / blurred, in small
+  passes. I cannot judge genus.
+- Every design (target, sample, rule, cut-off) is fixed in a committed README before training or
+  labelling.
+- Compute: free Colab (T4 when available, sometimes refused for a day), a small CPU sandbox.
+- Decided earlier (by me): no data request to the authors of Raphael et al. 2020. If your research
+  says that, or asking another expert or group, is clearly the best route, say so plainly and
+  separately; it's my call.
+
+## What I want you to think about
+
+Start by writing down your own hypotheses about **why** BioCLIP names clear massive corals wrong on
+our photos, before searching, then test them against the record and the literature. Then consider,
+among anything else you find:
+
+- **How we would know a change helped on Eilat without labels.** Treat this as a first-class
+  problem, not an afterthought: the evaluation bottleneck may be the real one. What do people use
+  (agreement between independent models, label-shift estimates, the survey mix as a check, small
+  non-expert checks, external Red Sea test sets)?
+- **Whether per-colony genus is even reachable** for the massive complex from photos like ours: what
+  do expert agreement studies and benchmarks say about the ceiling?
+- **Labelled data closer to Eilat:** datasets released in 2025-2026, Eilat or Gulf of Aqaba sources on
+  CoralNet, citizen-science photos with genus identifications (e.g. iNaturalist research-grade Red
+  Sea observations), anything with daylight colony-level images.
+- **Using our 16,080 unlabelled Eilat crops:** transductive or test-time adaptation, label
+  propagation (ZLaP was planned and never tried), self-training, prior correction toward a known
+  class mix (and its conflict with using the survey as a check).
+- **Newer models:** BioCLIP releases after 2.0, reef or benthic foundation models, general
+  vision-language models asked for a genus, ensembles of independent models.
+- **Changing the question:** for example estimating genus shares per site instead of a label per
+  colony, if INPA's use would allow it (INPA's exact need is still open; note what each option
+  would require).
+
+## What I want back
+
+A **document** (a doc in this Project), not a chat answer, in plain words with each technical term
+defined once:
+
+1. **Bottom line:** the 2-3 directions you recommend, ranked, and the one to start with.
+2. **For each direction:** the idea; the evidence (sources, how solid: data size, fair baseline,
+   anything on Red Sea or similar imagery); why it should transfer to Eilat, and the cheap early
+   check that would tell us it doesn't; what it costs (GPU, CPU, my labelling time); the decision
+   rule we would fix before running; the main risk.
+3. **Considered and set aside,** with one line each on why.
+4. **The evaluation question:** what you think we can honestly claim on Eilat, and how.
+5. **Sources table:** title, year, venue, link, code (yes / no), what it answers, relevance (high /
+   medium / low).
+6. **Coverage:** every source or page you couldn't read (blocked, paywalled, snippet only) and every
+   question you couldn't answer well. Try other routes first (arXiv, alphaXiv, the authors' site,
+   GitHub README, Semantic Scholar). Never present a partial check as a conclusion.
+
+Rules:
+- Research and propose only: no code changes, no GPU runs, no labelling requests in this session.
+  A cheap CPU analysis of tables we already have is fine if it settles a question; ask me first.
+- Cite a paper only after reading at least its abstract and the relevant result; paraphrase, don't
+  paste.
+- Be direct and concise; don't pad. If the honest answer is that the current output is near what
+  is achievable without new labels, say so and say what would change that.
+- At the end, commit a markdown copy of the document under `docs/research/` and a short session
+  note under `docs/agent_memory/sessions/` on `feat/classification`, and add an entry to
+  `docs/attempts_log.md` if you ran anything. The repo is public: nothing private.
+- Then give me a short summary and wait for my decision.
