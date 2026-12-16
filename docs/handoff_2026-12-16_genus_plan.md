@@ -10,9 +10,10 @@ commit. Session note: `agent_memory/sessions/2026-12-16_genus_plan_implementatio
 |---|---|---|
 | 0 Set up | **done**: code + tests; ReefNet normaliser checked against the paper | `coralid.logit_adjust`, `plan_metrics`, `encoders`, `crops.context_square` |
 | 1 Logit adjustment (CPU) | **failed stage 1** (run 2026-12-16): K1 0.334 -> 0.255; recorded, not re-tuned | `experiments/2026-12-16_logit_adjustment/` |
-| 2-3 Normaliser, context squares (T4) | **ready, approved by the lead**; not run: Colab refused a T4 on 2026-12-16 (usage limit, account arielle222) | `experiments/2026-12-16_normaliser_and_context/` |
+| 2-3 Normaliser, context squares (T4) | **ready, approved by the lead**; not run: Colab refused a T4 on 2026-12-16 (usage limit, account arielle222). The lead's decision: wait for arielle222's GPU reset; no CPU run, no team account | `experiments/2026-12-16_normaliser_and_context/` |
 | 4 Choose, check, guard | not started (after 1-3) | plan |
-| S1, S2 side checks | not started; each needs the lead's explicit go-ahead | plan |
+| S1 fragments (CPU) | **approved, ready** (README, script, tests committed); not run yet | `experiments/2026-12-16_fragments/` |
+| S2 growth-form check | not started; needs the lead's explicit go-ahead | plan |
 
 ## How to run
 `notebooks/explore/genus_plan.ipynb` in Colab (open it from the branch; set `BRANCH =
