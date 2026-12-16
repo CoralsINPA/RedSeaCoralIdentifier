@@ -78,20 +78,58 @@ naming (for example: the crop format versus what BioCLIP was fine-tuned on, the 
 versus ReefNet's label format, the softmax temperature, colour handling). Say for each whether it
 could explain the errors, and how cheaply it could be checked.
 
-## What we learned the hard way (details in the attempts log)
+## What we learned the hard way
+
+Each lesson with where its evidence and code are. The index of all attempts is
+`docs/attempts_log.md`. Read the sources, don't take my summary on trust.
 
 - **Moving a classifier from another dataset to Eilat fails.** A CoralscapesV2 classifier gained +47
   points on CoralscapesV2's own held-out reefs and fixed nothing on Assaf's set (it broke 2 answers
   and inflated Pocillopora). Anything trained elsewhere must be checked on Eilat early.
-- **Re-ranking BioCLIP's own scores doesn't help:** answer rules (swap to the runner-up), a "none of
-  these" regression, prompt sets (WoRMS families, ReefNet style), square-padded crops (worse).
+  - Docs: `docs/experiments/2026-12-15_coralscapes_classifier/README.md` (design, results, the
+    decision); `docs/experiments/2026-12-15_bioclip_on_coralscapes/README.md` (BioCLIP alone on
+    CoralscapesV2, the colour shift); `docs/experiments/2026-12-14_classification_plan/README.md`
+    (the original design and the mix of CoralscapesV2 against the survey).
+  - Code: `src/coralid/coralscapes.py`, `src/coralid/coralscapes_hint.py`; cells `gate.py`
+    (test reefs), `c_on_ours.py` (on our crops), `assaf_rules.py` (Assaf's set) in the experiment
+    folder; notebook `notebooks/explore/coralscapes_hint.ipynb`.
+- **Re-ranking BioCLIP's own scores doesn't help:**
+  - answer rules, swapping unsure Pavona / Millepora answers for the runner-up (mostly wrong):
+    `docs/experiments/2026-12-15_answer_rules/README.md`, `run_rules.py`;
+    `src/coralid/answer_rules.py`;
+  - a "none of these" logistic regression (signal below the bar):
+    `docs/experiments/2026-12-15_none_of_these_signal/README.md`, `check.py`;
+  - prompt sets (WoRMS families, ReefNet's label format; no gain):
+    `docs/agent_memory/sessions/2026-12-11_label_free_round3.md`; `configs/genera.yaml`
+    (`worms_v1`, `reefnet_v1`), `src/coralid/baseline.py` (`rescore`), `src/coralid/label_free.py`;
+  - square-padded crops (worse: 26 vs 31 of 45):
+    `docs/agent_memory/sessions/2026-12-10_square_pad_result.md`; the removed code is in commit
+    `1199539` (`crops.square_pad`);
+  - why Pavona is over-predicted (a fallback for featureless or out-of-list crops):
+    `docs/experiments/2026-12-15_why_pavona/README.md`, `look.py`.
 - **More resolution is not the lever:** colonies are small (median short side 289 px in the
   2,560 px frame), so 512 px windows fit only 10% of answers, and cutting crops from the original
   photos (1.4-1.8x larger) adds real detail to under 4%.
+  - Docs: `docs/experiments/2026-12-16_full_res_patches/README.md` (rules, results, why photos are
+    shrunk to 2,560 px).
+  - Code: `src/coralid/patches.py`; cells `step0_window_check.py`, `step0b_enlarged_share.py`;
+    notebook `notebooks/explore/full_res_patches.ipynb`; the shrink itself in
+    `src/coralid/images.py` (`frame_for`) and `notebooks/legacy/CoralMasking.ipynb` cell 8.
 - **ReefNet's other models** (BEiT, ViT, fine-tuned 8B vision-language models) do no better than our
   BioCLIP on ReefNet's Red Sea test (Al-Wajh) in their own paper.
-- What worked: the Favia merge, flagging close calls, and the gatekeeper (removing non-coral and
-  blurred crops), i.e. cleaning, not better naming.
+  - Docs: the 2026-12-16 "Full-resolution windows" row of `docs/attempts_log.md`. Sources: the
+    ReefNet paper (arXiv 2510.16822, Table 3) and the Hugging Face organisation `ReefNet` (model
+    cards). Not checked: their training code on GitHub (`reefnet-project/reefnet-pytorch-models`,
+    the page was rate-limited) and the full list of their 39 labels.
+- **What worked: cleaning, not better naming.** The Favia merge, flagging close calls, setting unsure
+  Pavona aside, and the gatekeeper (removing non-coral and blurred crops).
+  - Docs: `docs/output_decisions.md` (each step with its evidence);
+    `docs/agent_memory/sessions/2026-12-07_label_free_round1.md` (merge, groups);
+    `docs/experiments/2026-12-13_blind_check/README.md` (the output measured blind);
+    `docs/experiments/2026-12-14_usable_classifier/README.md` (the gatekeeper).
+  - Code: `src/coralid/postprocess.py` (`merge_genera`, `add_group_answer`, `set_aside_unsure`,
+    `finalize`), `src/coralid/gatekeeper.py` (`route_gatekeeper`) and its training script
+    `docs/experiments/2026-12-14_usable_classifier/train_usable.py`.
 
 ## Hard constraints
 
