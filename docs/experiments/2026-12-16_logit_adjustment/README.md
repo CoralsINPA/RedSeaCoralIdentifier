@@ -4,7 +4,7 @@
 adjustment) give fewer wrong genus names? Step 1 of the approved genus plan
 (`../2026-12-16_genus_plan/README.md`). CPU only, on stored features; Assaf's set is not used.
 
-**Status:** not run. The rules below are copied verbatim from the plan; the section after them
+**Status:** run 2026-12-16; **failed stage 1** (recorded, not re-tuned; step 2 next). The rules below are copied verbatim from the plan; the section after them
 says how the code reads them. Nothing here changes after a result is seen.
 
 ## Run (Colab, CPU, about 15 minutes)
@@ -144,6 +144,52 @@ Acropora) led the lead to drop the Acropora hint. It asks nothing of the lead be
 - If the T4 is refused, run step 1 and S1 (CPU) meanwhile.
 
 
-## Results
+## Results (run 2026-12-16, Colab CPU)
 
-Not run yet.
+Drive: `<reports>/reefnet_counts_2026-12-16/`, `<reports>/genus_step1_logit_adjust_2026-12-16/`; log
+`<reports>/colab_log_genus_step1_2026-12-16.txt`. Counts copied here: `reefnet_train_counts.csv`.
+
+**ReefNet counts.** `All_ReefNet_annotations.csv`: 5,935,899 rows (train 4,762,555, test 1,173,344).
+Training points of our genera: Porites 311,918, Montipora 126,962, Acropora 115,427, Pocillopora
+52,731, Millepora 16,991, Pavona 14,177, Goniastrea 10,488, Favites 5,884, Favia 5,218, Leptastrea
+4,787, Platygyra 4,070, Dipsastraea 3,718, Cyphastrea 3,671, Galaxea 3,564, Echinopora 2,528,
+Hydnophora 2,519, Stylophora 2,394, Lobophyllia 2,032, Acanthastrea 443, Seriatopora 425.
+**Finding against the plan's premise:** Millepora *is* a label in ReefNet's annotation file
+(16,991 training points). Whether the BioCLIP fine-tune was trained on it is still unknown (the
+paper's hard-coral task lists scleractinian genera). As fixed, Millepora took the median offset
+(-5.19); its own share would have given about -3.7. This does not change the verdict below
+(the failure comes from Porites, Acropora and Pavona).
+
+**Parity:** re-scoring the stored features at scale 0 reproduces the stored top genus for 100.00%
+of CoralscapesV2 regions (raw and colour-matched).
+
+**Stage 1, CoralscapesV2** (top genus after the Favia merge; no gatekeeper, no Pavona rule):
+
+| | K1 (mean of 8) | K3 (mean precision) | K10 | K2 holds | Stage 1 |
+|---|---|---|---|---|---|
+| raw, today | 0.334 | 0.328 | 0.587 | | |
+| raw, scale 1 (decides) | 0.255 (-7.8 pts) | 0.395 (+6.8) | 0.565 | no | **failed** |
+| raw, scale 0.5 (reported) | 0.300 (-3.4) | 0.354 (+2.7) | 0.561 | no | (reported) |
+| matched, today | 0.305 | 0.306 | 0.577 | | |
+| matched, scale 1 | 0.217 (-8.8) | 0.366 (+6.0) | 0.576 | no | (reported) |
+| matched, scale 0.5 | 0.269 (-3.6) | 0.326 (+1.9) | 0.561 | no | (reported) |
+
+K1 by class, raw (today / scale 1 / scale 0.5): Acropora 0.374 / 0.211 / 0.284; Galaxea 0.033 /
+0.033 / 0.033; Lobophylliidae 0.371 / 0.562 / 0.474; Millepora 0.485 / 0.428 / 0.448; Pavona 0.603
+/ 0.346 / 0.462; Pocillopora 0.072 / 0.036 / 0.054; Porites 0.389 / 0.157 / 0.270; Stylophora 0.342
+/ 0.268 / 0.376. K2 fails at scale 1: Porites -23 points, Pavona -26, Acropora -16 (bar: -10).
+
+K3 by genus, raw (today / scale 1): Acropora 0.60 / 0.76, Pocillopora 0.70 / 0.95, Porites 0.78 /
+0.84, Galaxea 0.11 / 0.27, Lobophylliidae 0.30 / 0.15, Stylophora 0.07 / 0.10, Millepora 0.05 /
+0.05, Pavona 0.03 / 0.04. Every genus had answers.
+
+K4, raw (today -> scale 1): share answered Pavona / Millepora / Echinopora together: brain coral
+0.37 -> 0.21 (Platygyra 0.43 -> 0.36), massive 0.63 -> 0.50, encrusting 0.78 -> 0.66, soft corals
+0.61 -> 0.55. Pavona as a fallback falls sharply (e.g. massive 0.25 -> 0.12), Echinopora rises.
+
+**Reading (Claude):** as the plan expected for the four classes among ReefNet's most frequent
+labels, the correction takes right answers from Porites, Acropora, Pavona (and Pocillopora) and
+gives them to Lobophylliidae; answers become more precise (fewer, surer answers for the frequent
+genera) but each class is found less often. The net is a clear loss, outside the plan's expected
+range (-3 to +6 points). Stage 2 was not run, per the rule. Training-mix correction is not a lever
+on its own; scale 0.5 also loses (-3.4). Nothing here is re-tuned.
