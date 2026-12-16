@@ -310,3 +310,26 @@ CoralscapesV2 regions encoded (1024 numbers each) in 1,013 s; `dinovdeau_feature
 B by setting (d / k: F1): 32/5 0.616, 32/15 0.582, 32/31 0.549, 64/5 0.647, 64/15 0.613,
 64/31 0.589, 128/5 0.631, 128/15 0.614, 128/31 0.602. **Chosen: C** (more than 0.01 above A).
 Files: `ABC_validation.csv`, `B_validation_by_setting.csv`, `ABC_choice.json`.
+
+### Step 2, test-site gate, scored once (2026-12-16, `gate.py`): **PASS**
+
+Candidate C (mean of A and B), fitted on the train sites; 1,402 test regions (5 dive sites never used
+before). Share of test regions given a right genus, BioCLIP alone -> with the hint:
+
+| class | test regions | BioCLIP alone | with hint | turned right | turned wrong |
+|---|---|---|---|---|---|
+| Porites | 415 | 0.243 | 0.773 | 220 | 0 |
+| Pocillopora | 142 | 0.028 | 0.817 | 112 | 0 |
+| Lobophylliidae | 146 | 0.329 | 0.863 | 78 | 0 |
+| Millepora | 58 | 0.466 | 0.741 | 16 | 0 |
+| Galaxea | 41 | 0.024 | 0.244 | 10 | 1 |
+
+- (a) mean gain over the five: **47.0 points** (bar 10): pass.
+- (b) sent to `not_coral`: 66, of which 56 soft coral = **85%** (bar 80%): pass.
+- The hint changes 535 of 1,402 test answers.
+- Per label, sure hints (p >= 0.5): precision Porites 0.93, Pocillopora 0.92, Lobophylliidae 0.96,
+  Millepora 1.00 (36), Galaxea 0.83 (12), soft coral 0.85; recall 0.74 / 0.82 / 0.80 / 0.62 / 0.24 / 0.51.
+
+Files: `test_gate.json`, `test_gate_by_class.csv`, `test_gate_per_label.csv`. The test sites are now
+spent. This is CoralscapesV2's own photos; whether it carries over to ours is step R2 (the lead's
+blind pair choices), then R3 (Assaf's set, once).
