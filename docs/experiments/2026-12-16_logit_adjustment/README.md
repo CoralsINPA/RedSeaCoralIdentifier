@@ -9,6 +9,8 @@ says how the code reads them. Nothing here changes after a result is seen.
 
 ## Run (Colab, CPU, about 15 minutes)
 
+Cells 1a, 1b (and K7 if needed) of `notebooks/explore/genus_plan.ipynb`, or by hand:
+
 1. Bootstrap and config cells of `notebooks/02_zero_shot.ipynb` (`BRANCH = "feat/classification"`).
 2. `reefnet_counts.py`: ReefNet's training points per genus from Hugging Face `ReefNet/ReefNet-1.0`
    (`All_ReefNet_annotations.csv`, 2.7 GB, two columns read in chunks) into

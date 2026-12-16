@@ -28,6 +28,7 @@ EXTRAS = {
     "04_supervised_probe": "probe,viz",
     "05_millepora": "viz",
     "explore/embeddings": "dino,cluster,viz",
+    "explore/genus_plan": "clip,viz",
 }
 PIPELINE = [name for name in EXTRAS if not name.startswith("explore/")]
 

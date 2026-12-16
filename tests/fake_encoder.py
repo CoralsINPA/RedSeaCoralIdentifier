@@ -39,10 +39,28 @@ class FakeEncoder:
         self._projection = np.random.RandomState(0).randn(3, dim).astype(np.float32)
         self.image_batch_sizes: list[int] = []
         self.text_calls: list[list[str]] = []
+        self.normaliser = "openai"
 
     def preprocess(self, image: Any) -> np.ndarray:
-        """Mean RGB of the PIL image, scaled to [0, 1]."""
-        return (np.asarray(image, dtype=np.float32).mean(axis=(0, 1)) / 255.0).astype(np.float32)
+        """Mean RGB of the PIL image, scaled to [0, 1] (shifted under the "reefnet" normaliser)."""
+        x = np.asarray(image, dtype=np.float32).mean(axis=(0, 1)) / 255.0
+        if self.normaliser == "reefnet":
+            x = x[::-1] * 0.8 + 0.1
+        return x.astype(np.float32)
+
+    def preprocess_square(self, image: Any) -> np.ndarray:
+        """Like `OpenClipEncoder.preprocess_square`: refuses non-square images."""
+        a = np.asarray(image)
+        if a.shape[0] != a.shape[1]:
+            raise ValueError("preprocess_square needs a square image")
+        return self.preprocess(image)
+
+    def renormalised(self, normaliser: str) -> FakeEncoder:
+        """A copy sharing the projection, with another normaliser (as `OpenClipEncoder`)."""
+        other = FakeEncoder(self.dim, self.family, None, self.fail_when)
+        other.text_vectors, other._projection = self.text_vectors, self._projection
+        other.normaliser = normaliser
+        return other
 
     def encode_images(self, batch: Any) -> np.ndarray:
         """Project a batch (list or stacked array) of preprocessed crops."""

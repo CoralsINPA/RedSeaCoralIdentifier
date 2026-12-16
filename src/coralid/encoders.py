@@ -172,9 +172,20 @@ class OpenClipEncoder:
         else:
             model, preprocess, tokenizer = parts
         self.model = model.to(self.device).eval()
+        self._base_preprocess = preprocess
         self._preprocess = with_normaliser(preprocess, normaliser)
         self._square = None  # built on first use of preprocess_square
         self._tokenizer = tokenizer
+
+    def renormalised(self, normaliser: str) -> OpenClipEncoder:
+        """Another encoder on the same loaded model (no second copy), with another normaliser."""
+        other = OpenClipEncoder(
+            self.name,
+            self.device,
+            parts=(self.model, self._base_preprocess, self._tokenizer),
+            normaliser=normaliser,
+        )
+        return other
 
     def preprocess(self, image: Any) -> Any:
         """The model's own validation transform (with the chosen normaliser)."""

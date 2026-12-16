@@ -36,7 +36,7 @@ from coralid.plan_metrics import (
 )
 from coralid.postprocess import merge_genera
 from coralid.reports import new_report_folder
-from coralid.zero_shot import build_text_features, predictions_table
+from coralid.zero_shot import build_text_features
 
 PARITY_MIN = 0.999  # share of stored top genera the re-scoring must reproduce, else stop
 

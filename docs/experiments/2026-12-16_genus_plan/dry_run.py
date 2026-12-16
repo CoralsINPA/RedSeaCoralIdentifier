@@ -16,6 +16,7 @@ import tempfile
 from pathlib import Path
 
 import cv2
+from PIL import Image
 import numpy as np
 import pandas as pd
 
@@ -23,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 from coralid.baseline import run_baseline  # noqa: E402
-from coralid.coralscapes import region_window  # noqa: E402
+from coralid.coralscapes import decode_window, match_colour, region_window  # noqa: E402
+from coralid.crops import masked_crop  # noqa: E402
 from coralid.genera import load_genera  # noqa: E402
 from coralid.masks import encode_mask  # noqa: E402
 from coralid.plan_metrics import GENUS_CLASS_GROUPS, UNNAMED_CLASSES  # noqa: E402
@@ -61,36 +63,49 @@ def build_root(tmp: Path):
     folder.mkdir(parents=True)
     pd.DataFrame({"uid": uids, "p_not_usable": p, "p_usable": 1 - p,
                   "p_non_usable": 0.9, "p_blurred": 0.05}).to_parquet(folder / "usable_scores.parquet")
-    # CoralscapesV2: stored features and predictions (as score_coralscapes.py writes them)
+    # CoralscapesV2 stored windows (as save_regions.py writes them)
     rng = np.random.default_rng(0)
     classes = _v2_classes(rng)
+    idx = np.arange(len(classes)) * 2  # region ids need not be 0..n-1
+    store = tmp / "external_data" / "coralscapes_v2"
+    store.mkdir(parents=True)
+    rows, windows = [], []
+    for i, c in zip(idx, classes, strict=True):
+        frame = rng.integers(0, 256, (120, 200, 3), dtype=np.uint8)
+        frame[..., int(i) % 3] //= 3  # some colour differences between regions
+        m = np.zeros((120, 200), bool)
+        x0, y0 = int(rng.integers(0, 120)), int(rng.integers(0, 60))
+        m[y0:y0 + 50, x0:x0 + 70] = True
+        w = region_window(frame, encode_mask(m), [x0, y0, 70, 50])
+        windows.append(w)
+        rows.append({"region_id": int(i), "split": "train", "file": "f", "row": int(i),
+                     "frame_shape": [120, 200], "class_id": 0, "class_name": c,
+                     "area": int(m.sum()), "bbox": [x0, y0, 70, 50], **w})
+    pd.DataFrame(rows).to_parquet(store / "regions_train.parquet")
+    # CoralscapesV2: stored features and predictions (as score_coralscapes.py writes them),
+    # here encoded from the stored windows so that the parity check of session 1 holds
     v2 = cfg.reports_dir / "bioclip_on_coralscapes_2026-12-15"
     v2.mkdir(parents=True)
     text = build_text_features(enc, zs.label_set, zs.prompt_format, zs.prompt_set)
     hard20 = g.genera(zs.label_set)
+    cs = np.array([[93.4, 126.2, 107.7], [50.7, 48.4, 46.5]], np.float32)
+    ours = np.array([[134.7, 133.9, 110.6], [55.5, 52.1, 48.2]], np.float32)
     for colour in ("raw", "matched"):
-        X = l2_normalize(rng.normal(size=(len(classes), 8)).astype(np.float32))
-        idx = np.arange(len(classes)) * 2  # region ids need not be 0..n-1
+        items = []
+        for w in windows:
+            img, mask = decode_window(w["jpeg"], w["mask_png"])
+            if colour == "matched":
+                img = match_colour(img, cs, ours)
+            crop = masked_crop(img, w["bbox_window"], encode_mask(mask), cfg.crops.padding_pct,
+                               cfg.crops.background, cfg.crops.min_visible)
+            items.append(enc.preprocess(Image.fromarray(crop)))
+        X = l2_normalize(enc.encode_images(items))
         np.savez_compressed(v2 / f"bioclip_features_{colour}.npz", region=idx, X=X)
         meta = pd.DataFrame({"image_name": [f"f#{i}" for i in idx], "coral_id": idx,
                              "bbox": [[0, 0, 10, 10]] * len(idx), "area": 100})
         pr = finalize(predictions_table(meta, score(X, text, zs.logit_scale), hard20))
         pr["cs_class"], pr["split"] = classes, "train"
         pr.to_parquet(v2 / f"predictions_{colour}.parquet")
-    # CoralscapesV2 stored windows (as save_regions.py writes them), for the GPU session scripts
-    store = tmp / "external_data" / "coralscapes_v2"
-    store.mkdir(parents=True)
-    rows = []
-    for i, c in zip(idx, classes, strict=True):
-        frame = rng.integers(0, 256, (120, 200, 3), dtype=np.uint8)
-        m = np.zeros((120, 200), bool)
-        x0, y0 = int(rng.integers(0, 120)), int(rng.integers(0, 60))
-        m[y0:y0 + 50, x0:x0 + 70] = True
-        w = region_window(frame, encode_mask(m), [x0, y0, 70, 50])
-        rows.append({"region_id": int(i), "split": "train", "file": "f", "row": int(i),
-                     "frame_shape": [120, 200], "class_id": 0, "class_name": c,
-                     "area": int(m.sum()), "bbox": [x0, y0, 70, 50], **w})
-    pd.DataFrame(rows).to_parquet(store / "regions_train.parquet")
     # ReefNet labels
     names = [x for x in hard20 if x != "Millepora"]
     labels = sum(([n] * int(rng.integers(5, 300)) for n in names), []) + ["Sand"] * 10
@@ -131,10 +146,20 @@ def main(steps):
                     changed[["uid"]].to_csv(step_folder / "stage2_K7_sample_uids.csv", index=False)
                 run(HERE / "k7_sheet.py", {**env, "STEP_FOLDER": step_folder})
                 assert cv2.imread(str(step_folder / "K7_sheet.jpg")) is not None
-        if "session1" in steps and (SESSION / "session1.py").exists():
+        if "session1" in steps:
             run(SESSION / "session1.py", {**env, "V2_STORE": store, "N_PARITY": 10})
-        if "session2" in steps and (SESSION / "session2.py").exists():
-            run(SESSION / "session2.py", {**env})
+            parts = sorted((cfg.reports_dir / "genus_session1_parts").iterdir())
+            run(SESSION / "session1.py", {**env, "V2_STORE": store, "N_PARITY": 10})  # resumes
+            assert sorted((cfg.reports_dir / "genus_session1_parts").iterdir()) == parts
+        if "session2" in steps:
+            env2 = {**env, "DRY_RUN_FORCE_CANDIDATES": True}
+            run(SESSION / "session2.py", env2)
+            run(SESSION / "session2.py", env2)  # resumes: nothing encoded again
+            s2 = sorted(cfg.reports_dir.glob("genus_session2_*/result.json"))[-1].parent
+            assert (s2 / "B_masked_reefnet" / "stage2_changed.csv").exists()
+            run(HERE / "k7_sheet.py", {**env, "STEP_FOLDER": s2 / "C_context_openai"}) if len(
+                pd.read_csv(s2 / "C_context_openai" / "stage2_changed.csv")
+            ) else print("dry run: session 2 changed nothing, no K7 sheet")
         print("\nDRY RUN OK:", ", ".join(steps))
 
 

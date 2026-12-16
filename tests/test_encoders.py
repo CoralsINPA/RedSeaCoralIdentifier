@@ -206,3 +206,19 @@ def test_load_encoder_checks_the_normaliser_before_loading():
         load_encoder("finetuned-bioclip", normaliser="imagenet")
     with pytest.raises(ValueError, match="open_clip"):
         load_encoder("siglip2", normaliser="reefnet")
+
+
+def test_renormalised_shares_the_model_and_switches_only_the_normaliser():
+    from PIL import Image
+
+    from coralid.encoders import OpenClipEncoder
+
+    t = _real_transform()
+    model, _, tokenizer = _tiny_open_clip_parts()
+    enc = OpenClipEncoder("tiny", device="cpu", parts=(model, t, tokenizer))
+    reef = enc.renormalised("reefnet")
+    assert reef.model is enc.model and reef.normaliser == "reefnet" and reef.name == "tiny"
+    back = reef.renormalised("openai")
+    assert back._preprocess is t
+    img = Image.fromarray(np.full((30, 30, 3), 90, np.uint8))
+    assert not np.allclose(reef.preprocess(img).numpy(), enc.preprocess(img).numpy())
