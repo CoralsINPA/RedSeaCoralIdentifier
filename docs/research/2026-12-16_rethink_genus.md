@@ -3,11 +3,16 @@
 Research and thinking only: no code was changed, nothing was run on a GPU, no one was asked to label.
 Written for the project lead; every attempt mentioned is in `docs/attempts_log.md`.
 
+**Corrected later the same day, after the lead's review.** 1a is now the context square only: its
+texture-patch half repeated what the 2026-12-16 window check had already ruled out. Finding 8 now
+gives ReefNet's published normalisation values. The order of work, the measurements and the rules
+are in the plan, `docs/experiments/2026-12-16_genus_plan/README.md`; where its rules differ from
+those below, the plan's hold.
+
 **Terms used below (each defined once).**
 - *Crop*: the picture of one colony that BioCLIP sees. Today it is a *masked crop*: the colony's
   pixels with everything outside CoralSCOP's mask set to black.
-- *Texture patch*: a square cut from inside a colony, so it is filled with coral surface and has no
-  black and no outline. *Context square*: a square centred on the colony with its real surroundings.
+- *Context square*: a square centred on the colony with its real surroundings, no black.
 - *Our BioCLIP*: `ReefNet/finetuned-bioclip`, BioCLIP retrained ("fine-tuned") by the ReefNet
   team on coral photos from CoralNet.
 - *Training prior*: how often each genus appeared in the data a model was trained on. A model
@@ -28,10 +33,12 @@ Three directions, ranked. Start with 1b.
      logit adjustment, using ReefNet's own label counts. BioCLIP over-predicts all five labels
      ReefNet trained on most (Pavona before the 0.95 rule). The correction never looks at the
      survey, so the survey stays an independent check.
-   - **1a (one T4 session):** show the model texture patches or context squares instead of
-     black-masked colonies. ReefNet trained it on 512 px squares cut around labelled points, with no
-     mask and no black; our crops are out of that distribution, and the record already shows answers
-     swing hard with the black area.
+   - **1a (one T4 session):** show the model a context square instead of the black-masked colony.
+     ReefNet trained it on 512 px squares cut around labelled points, surroundings and neighbouring
+     corals included, with no mask; square padding (more black) already lost expert rows. Squares of
+     coral texture inside the mask are not proposed: the 2026-12-16 window check found colonies too
+     small for them. The same session tests one more mismatch: ReefNet's paper normalised inputs with
+     its own colour statistics, while our checkpoint ships OpenAI's.
 2. **Build a yardstick that can see a change.** Assaf's set measures only confident answers on the
    50 densest photos and can show only differences of about 15 points. Add: CoralscapesV2 as the
    go/no-go for training-free changes; a blind check by the lead of whether each answer's growth form
@@ -54,7 +61,7 @@ Written before any search (kept in the session note), then checked.
 
 | # | Hypothesis | Evidence | Verdict |
 |---|---|---|---|
-| H1 | **Input mismatch.** Trained on texture-filled squares around a point; we feed a whole colony on black, shrunk and centre-cropped. | ReefNet's first paper version describes the BioCLIP fine-tune on 512×512 patches cut around point annotations from full-resolution CoralNet images, with 224 and 448 px patches doing worse in preliminary runs ([Battach et al. 2025, v1](https://arxiv.org/abs/2510.16822v1)). Generic CLIP classifies masked regions badly because the blacked-out areas are inputs it never saw ([Liang et al. 2023](https://arxiv.org/abs/2210.04150)). Between close-up texture images and whole-colony images, RGB coral classifiers show a gap of about 22 points ([Sa-ngadsup & Koopipat 2026](https://doi.org/10.11591/ijeecs.v43.i1.pp207-218) (not read in full)). Our own record: square padding (more black) changed the top genus on 44% of crops and lost 5 expert rows; on CoralscapesV2's masked colonies our BioCLIP gives Pocillopora the right genus 7% of the time, a genus ReefNet's in-domain ViT gets right over 95% of the time. | **Strongly supported, never tested directly.** Direction 1a. |
+| H1 | **Input mismatch.** Trained on squares around a point, surroundings included; we feed a whole colony on black, shrunk and centre-cropped. | ReefNet's first paper version describes the BioCLIP fine-tune on 512×512 patches cut around point annotations from full-resolution CoralNet images, with 224 and 448 px patches doing worse in preliminary runs, and its example figure notes that such patches often hold several corals ([Battach et al. 2025, v1](https://arxiv.org/abs/2510.16822v1)). Generic CLIP classifies masked regions badly because the blacked-out areas are inputs it never saw ([Liang et al. 2023](https://arxiv.org/abs/2210.04150)). Between close-up texture images and whole-colony images, RGB coral classifiers show a gap of about 22 points ([Sa-ngadsup & Koopipat 2026](https://doi.org/10.11591/ijeecs.v43.i1.pp207-218) (not read in full)). Our own record: square padding (more black) changed the top genus on 44% of crops and lost 5 expert rows; on CoralscapesV2's masked colonies our BioCLIP gives Pocillopora the right genus 7% of the time, a genus ReefNet's in-domain ViT gets right over 95% of the time. | **Supported; only the black side tested.** Square padding (more black) hurt; 512 px windows inside the mask fit too few colonies (2026-12-16). Real surroundings were never scored: Direction 1a. |
 | H2 | **Text side.** Our prompt strings differ from the fine-tune's. | They do differ (finding 3 below), but the exact ReefNet format (`reefnet_v1`) gave 37 vs 36 of 51 and a worse mix (2026-12-11). | Not the main cause. |
 | H3 | **Intrinsic ceiling** for the massive complex from photos. | CoralscapesV2's annotators state that many taxa cannot be identified to genus from imagery, some only from close-ups of corallites, and fall back to growth form ([Sauder et al. 2026](https://arxiv.org/abs/2609.12826)). Experts re-labelling coral genera on photo-quadrats agree at kappa 0.79 with themselves and 0.59 with each other ([Beijbom et al. 2015](https://doi.org/10.1371/journal.pone.0130312)). Field versus video identification: median 89% across 18 genera but 50% for Platygyra ([Ninio et al. 2003](https://doi.org/10.3354/meps265107)). Even ReefNet's in-domain fine-tuned ViT confuses Acanthastrea with Dipsastraea 12% of the time and Platygyra with Favites 11.7% ([Felemban et al. 2026, v5](https://arxiv.org/abs/2510.16822)). One Favites species turns out to contain forms belonging to both Favites and Dipsastraea ([Kishi et al. 2025](https://doi.org/10.1111/zsc.70033) (not read in full)). | **Supported.** Sets expectations (section 6). |
 | H4 | **Training prior.** ReefNet's label mix is skewed; the model leans to its frequent labels. | ReefNet's four head genera (Acropora, Montipora, Porites, Pocillopora) hold 78.4% of training points, and Pavona is the next most frequent label ([Felemban et al. 2026, v5](https://arxiv.org/abs/2510.16822)). On Eilat BioCLIP over-predicts all five against the survey (October baseline: Pavona 15.1% vs 0.4%, Montipora 3.7x; today's answers, shares within the 20 genera: Porites 9.0% vs 3.9%, Acropora 17.5% vs 13.5%, Pocillopora 2.9% vs 2.1%). Not everything fits: Leptastrea (rare in ReefNet) is over-predicted, and the size filter may favour large Porites and Acropora colonies. | **Partly supported.** Direction 1b. |
@@ -86,16 +93,16 @@ Written before any search (kept in the session note), then checked.
 
 | # | Finding | Differs from the docs? | Could it explain the errors? | Cheapest check |
 |---|---|---|---|---|
-| 1 | **Crop format vs training input.** Masked colony on black, centre-cropped (45% of crops lose over a quarter of their long side), versus point-centred texture squares without mask. | No (the docs note it), but it was never tested beyond square padding. | Yes, the main suspect (H1). | Direction 1a, stage 1 on CoralscapesV2 (T4, under an hour). |
+| 1 | **Crop format vs training input.** Masked colony on black, centre-cropped (45% of crops lose over a quarter of their long side), versus point-centred squares with their surroundings and no mask. | Partly: square padding (more black) was rejected and 512 px windows inside the mask were stopped (too few fit); real surroundings were never scored. | Yes, the main suspect (H1). | Direction 1a, stage 1 on CoralscapesV2 (T4, under an hour). |
 | 2 | **Model provenance is unclear.** The checkpoint was uploaded on 2024-10-10; its model card, example script and dataset tags are copied from upstream BioCLIP (TreeOfLife-10M, MIT); its weights differ from upstream's (different file hash). Only the paper's first version (Oct 2025) describes a BioCLIP fine-tune (512 px patches, 100 epochs); versions 4 and 5 fine-tune BioCLIP 2 instead, on 1024 px crops, and v5 (10 Dec 2026) drops Al-Wajh entirely. | Yes: the handoff states the 512 px training as fact. It holds for paper v1 only, and the link between that paper and this checkpoint is not documented. | Indirectly: reported BioCLIP-FT numbers may not belong to our checkpoint. | Ask the ReefNet authors which run the checkpoint is (one email; the lead's call). |
 | 3 | **Prompt strings differ from the fine-tune's.** Ours: space-separated, `Anthozoa`, legacy families (Faviidae). Fine-tune: `Animalia;Cnidaria;Hexacorallia;Scleractinia;Acroporidae;Acropora`. | No (`reefnet_v1` exists). | Little: tested, 37 vs 36 of 51. | Done. |
 | 4 | **Millepora was never a ReefNet label.** ReefNet holds 38 scleractinian genera plus Fungiidae; Millepora is a hydrocoral. Its prompt reaches the fine-tuned model untrained. | Not recorded anywhere. | Possibly for Millepora as a fallback (on CoralscapesV2 only 5-6% of Millepora answers are Millepora), though in Assaf's review all 4 Millepora colonies were named Millepora. | None needed; note it next to the low-reliability list. |
 | 5 | **We use 20 of the model's trained labels.** The others include look-alikes of genera we over-predict: Astreopora (confused with Montipora in ReefNet), Plesiastrea (confused with Hydnophora and Cyphastrea), Gardineroseris (confused with Favites and Porites), Pachyseris (Pavona's family). | No. | Little: only 83 of the survey's 3,742 stony colonies (2.2%) are outside the 20. | CPU rescore with all Indo-Pacific trained labels in the fine-tune's own strings; report only. |
 | 6 | **Training prior** inherited from ReefNet (H4). | No. | Partly (fallback answers). | Direction 1b (CPU, minutes). |
 | 7 | **The logit scale is fixed at 100**, not the model's own learned value (`model.logit_scale.exp()`). The answer does not change, but the Pavona 0.95 cut, the 0.10 close-call margin and two of the gatekeeper's inputs do. | No. | No for genus. | Print the value in Colab (one line). Only matters if a model is swapped. |
-| 8 | **Unknown input normalisation.** The checkpoint ships OpenAI CLIP mean and spread; ReefNet's first paper normalised its other models with ReefNet's own statistics. If the fine-tune used those, every input is shifted. | No. | Possibly. | One extra pass inside 1a's stage 1 (both normalisations on CoralscapesV2). |
-| 9 | **First resize without anti-aliasing.** Shrinking 1.4-1.8x with bilinear interpolation (`cv2.resize` default) aliases fine texture before the 224 px resize. | No (kept for parity). | Marginal. | Texture patches in 1a are cut from the original photo with area interpolation, which settles it. |
-| 10 | **Containment keeps fragments.** The larger of two nested masks is removed, so a colony can be replaced by its own fragment; about a third of coral masks are partial (2026-12-14). | No (idea 9 in `algorithm_ideas.md`). | Either way: fragments look more like texture patches but lose growth form. | CPU, from the manifest: share of kept crops that won against a larger parent, and their genus mix and confidence. Asks for your go-ahead. |
+| 8 | **Input normalisation may not match.** The checkpoint ships OpenAI CLIP's mean (0.481, 0.458, 0.408) and spread (0.269, 0.261, 0.276). ReefNet's first paper normalised its models with ReefNet's own statistics, mean (0.385, 0.419, 0.341) and spread (0.162, 0.177, 0.158), "unless otherwise specified"; its BioCLIP paragraph does not say which it used ([Battach et al. 2025, v1](https://arxiv.org/abs/2510.16822v1), appendix A.3.1). If the fine-tune used ReefNet's, every input we give is shifted and stretched. | No. | Possibly, and broadly: the model is colour-sensitive (a colour shift changed 46% of answers on CoralscapesV2). | One extra pass in 1a's T4 session (both normalisations on CoralscapesV2's masked crops). |
+| 9 | **First resize without anti-aliasing.** Shrinking 1.4-1.8x with bilinear interpolation (`cv2.resize` default) aliases fine texture before the 224 px resize. | No (kept for parity). | Marginal. | Not pursued: the original photos add 1.3x or more detail to only 3.7% of answers (2026-12-16, step 0b). |
+| 10 | **Containment keeps fragments.** The larger of two nested masks is removed, so a colony can be replaced by its own fragment; about a third of coral masks are partial (2026-12-14). | No (idea 9 in `algorithm_ideas.md`). | Either way: fragments show more surface and less outline, but lose growth form. | CPU, from the manifest: share of kept crops that won against a larger parent, and their genus mix and confidence. Asks for your go-ahead. |
 | 11 | **The gatekeeper reads BioCLIP's confidence and margin.** Any change to BioCLIP's scores moves the gatekeeper too. | Noted for windows (2026-12-16). | No, but a trap. | Keep the gatekeeper's decisions frozen when testing a naming change. |
 | 12 | **`distribution_vs_ground_truth` counts `predicted_genus`**, not the final answer. Correct only when callers first drop set-aside rows, as all recent cells do. | No. | No (reported numbers are right). | Make it read `group_or_genus` (small fix, later). |
 | 13 | **Assaf's set is a confident-crop sample from the 50 densest photos** (page 1: two most confident per predicted genus; page 2: random at confidence 0.5 or more; median 0.99). | Known since 2026-12-07, but its consequence is underused. | It explains why most changes "fix nothing" there: they act on crops the set barely contains. | Section 6. |
@@ -117,7 +124,12 @@ balanced error of long-tailed classifiers, for example from 38.7% to 34.0% on iN
 label bias of CLIP-type models also helps zero-shot use, by 1.6 points on average over 11 datasets,
 though there the prior had to be estimated from labelled data ([Zhu et al. 2023](https://arxiv.org/abs/2310.08106));
 we know ReefNet's counts directly. On our side, BioCLIP over-predicts all five most frequent
-ReefNet labels on Eilat (H4). Solid on general benchmarks, untested on coral.
+ReefNet labels on Eilat (H4). Solid on general benchmarks, untested on coral, and the one related
+try here did not help: rule R7 (2026-12-15) divided each genus's probability by its mean on our crops
+and multiplied it by its survey share, and CoralscapesV2's mean right-genus share over 9 classes fell
+from 0.338 to 0.304. 1b differs (ReefNet's counts, a balanced target, logits rather than
+probabilities), but four of CoralscapesV2's eight checkable classes are among ReefNet's five most
+frequent labels, so those four will likely lose right answers.
 
 **Why it should transfer, and the early check.** The bias comes from the model, not from the photos,
 so it should be present on any coral photos. Early check: CoralscapesV2's stored BioCLIP features
@@ -145,50 +157,43 @@ training, so a full correction can push answers towards rare labels (Acanthastre
 Galaxea). The 10-point guard catches this only for genera CoralscapesV2 names; for the massive
 genera only the survey and the stage 2 look can.
 
-#### 1a. Texture patches or context squares
+#### 1a. Context squares (and ReefNet's normalisation)
 
-**Idea.** Keep the model and the prompts; change only what it sees. Two variants against today's
-masked crop, all fixed in advance:
-- **Context square:** a square centred on the colony, side 1.2 times the longer side of its box,
-  real surroundings kept, resized to 224 (nothing cut off). This is the shape of a point-centred
-  training patch.
-- **Texture patches:** up to five non-overlapping squares lying at least 90% inside the mask, each
-  as large as fits (at most 448 px in the original photo), cut from the **original** photo with area
-  interpolation, each resized to 224; probabilities averaged. Colonies with no square of at least
-  64 px fall back to the context square.
+**Idea.** Keep the model and the prompts; change only what it sees. One variant against today's
+masked crop, fixed in advance: a **context square** centred on the colony's box, side 1.2 times the
+box's longer side, real surroundings kept, resized to 224 (nothing cut off). This is the shape of a
+point-centred training patch. In the same session, a normalisation check: today's masked crop with
+ReefNet's colour statistics instead of OpenAI's (finding 8).
 
-**Evidence.** As H1: the training input described in ReefNet v1, the masked-region gap for CLIP
-([Liang et al. 2023](https://arxiv.org/abs/2210.04150)), the texture-versus-colony gap in coral
-classification ([Sa-ngadsup & Koopipat 2026](https://doi.org/10.11591/ijeecs.v43.i1.pp207-218) (not
-read in full); [Gómez-Ríos et al. 2019](https://doi.org/10.1016/j.knosys.2019.104891) (not read in
-full)), and our own sensitivity to black area. One caution from the same literature: for generic CLIP,
-unmasked crops with clutter did worse than masked ones ([Liang et al. 2023](https://arxiv.org/abs/2210.04150)),
-which is why texture patches are tested next to context squares. What is new here: the 2026-12-16
-window test only asked whether 512 px windows fit; no format other than square padding was ever
-scored, and the legacy notebook compared models and prompts on masked crops only.
+**How it differs from earlier attempts.** Square padding (2026-12-10) added black and was rejected.
+The full-resolution windows (2026-12-16) kept only squares at least 80% inside the mask, so no
+surroundings, and stopped because colonies are too small. Smaller squares inside the mask would mean
+enlarging them, away from the training input, so they are not proposed. No crop with real
+surroundings has ever been scored for genus; `run_zero_shot` takes masked crops only.
 
-**Why it should transfer, and the early check.** Like 1b, this changes no learned weight, so the
-CoralscapesV2 lesson (a classifier learning another dataset's photos) does not apply in the same way.
-Early check: CoralscapesV2's stored windows, which carry the colony and a 15% margin; context is
-thinner and resolution lower than on our photos, so stage 1 is a relative comparison.
+**Evidence.** ReefNet v1 trained on 512 px squares around labelled points, and its example figure
+notes that such patches often hold several corals ([Battach et al. 2025, v1](https://arxiv.org/abs/2510.16822v1)).
+Generic CLIP reads blacked-out regions badly ([Liang et al. 2023](https://arxiv.org/abs/2210.04150)).
+Two cautions: in the same study, unmasked crops with clutter did worse than masked ones for generic
+CLIP; and our own non-coral call separated coral less well on box crops than on masked ones (DinoVdeau
+margin AUC 0.64 against 0.84, 2026-12-11). Surroundings can pull the answer towards neighbours.
 
-**Cost.** Half a day of code (two crop functions with tests, an exploration notebook). T4: about
-50,000 image passes on CoralscapesV2 (both variants, plus a normalisation diagnostic for finding 8)
-and about 45,000 on our 10,626 answered crops, plus reading the 1,714 original photos: one session
-of 1-1.5 hours, or two. No labelling.
+**Why it should transfer, and the early check.** Like 1b, this changes no learned weight. Early
+check: CoralscapesV2's stored windows, which carry the colony and a 15% margin; the context square
+(10% per side) fits inside them, but their resolution is lower than ours, so stage 1 is a relative
+comparison.
 
-**Decision rule.**
-- Stage 1 (CoralscapesV2, same classes as 1b): a variant passes if the mean right-genus share rises
-  at least 10 points over the masked crop and no class drops more than 10. The better passing
-  variant is kept; within 2 points the simpler one (context square).
-- Stage 2 (Eilat, gatekeeper frozen): survey distance, answers changed by genus, and for texture
-  patches the share of colonies whose patches agree on the top genus, against a shuffled baseline.
-  If more than 40% of answers change, look at 24 changed crops before anything else (as for the
-  CoralscapesV2 classifier). Then Assaf's set once as a guard; adoption is the lead's call.
+**Cost.** Half a day of code (one crop function with tests, the normaliser switch, an exploration
+notebook). T4: about 31,000 image passes on CoralscapesV2 (masked crops under each normaliser, context
+squares) and about 23,000 on the 11,401 crops the gatekeeper answers, from one read of the 1,714 photos: two sessions of
+under an hour each. No labelling.
 
-**Main risk.** The masked crop shows growth form, which carries Acropora, Stylophora and Platygyra;
-texture patches lose it, so gains on texture genera may cost those. CoralscapesV2 cannot measure the
-massive genera, so a pass there says nothing about the 8 massive errors.
+**Decision rule.** Stage 1 on CoralscapesV2, stage 2 on Eilat with the gatekeeper frozen, Assaf's set
+once at the end, all fixed in the plan (steps 2 and 3).
+
+**Main risk.** Neighbours of another genus inside the square take over the answer, mostly for small
+colonies in dense reef. CoralscapesV2 cannot measure the massive genera, so a pass there says nothing
+about the 8 massive errors.
 
 #### Optional: the full trained label set
 
@@ -264,7 +269,8 @@ to improve and to measure. Two options:
 - **Self-training on our own pseudo-labels:** would reinforce confident errors (8 of 15 are confident).
 - **Prior correction towards the survey mix:** removes the only independent mix check, and on a coral
   survey with appearance changes between sites such corrections made estimates worse than plain
-  counting ([Beijbom et al. 2015b](https://arxiv.org/abs/1510.04811)).
+  counting ([Beijbom et al. 2015b](https://arxiv.org/abs/1510.04811)). Tried once as rule R7
+  (2026-12-15): CoralscapesV2's mean right-genus share over 9 classes fell from 0.338 to 0.304.
 - **BioCLIP 2 or BioCLIP 2.5 zero-shot as a replacement:** BioCLIP 2 scored 43.2% zero-shot on Al-Wajh
   versus 63-70% reported for the BioCLIP fine-tune ([Felemban et al. 2026, v4](https://arxiv.org/abs/2510.16822v4);
   [Battach et al. 2025, v1](https://arxiv.org/abs/2510.16822v1)); no coral fine-tune of BioCLIP 2.5
@@ -279,7 +285,10 @@ to improve and to measure. Two options:
 - **iNaturalist Red Sea photos:** 139 research-grade hard-coral observations with photos in Israel and
   2,167 in Egypt (GBIF), mostly Pocillopora, Acropora, Goniastrea and Turbinaria, few Dipsastraea or
   Favites; close-ups with community identifications.
-- **Full-resolution windows, re-segmentation, more prompt sets:** done; no new reason.
+- **Full-resolution windows and smaller texture squares inside the mask:** the windows stopped on
+  2026-12-16 (colonies too small); smaller squares mean enlarging, away from the training input, and
+  the original photos add detail to only 3.7% of answers.
+- **Re-segmentation, more prompt sets:** done; no new reason.
 - **Accuracy estimation from confidence or model agreement** (ATC, agreement-on-the-line): both need
   labelled in-distribution data and families of models ([Garg et al. 2022](https://arxiv.org/abs/2201.04234)
   (not read in full); [Baek et al. 2022](https://arxiv.org/abs/2206.13089) (not read in full)).
@@ -336,7 +345,6 @@ crops; per-site genus shares, expert samples per site; group shares, nothing new
 | Coral Species Strategies in the Gulf of Eilat (not read in full) | 2026 | JMSE | [doi](https://doi.org/10.3390/jmse14100955) | no | Eilat genus labels, 4 genera | medium |
 | Morphological polymorphisms in Favites (not read in full) | 2025 | Zool. Scripta | [doi](https://doi.org/10.1111/zsc.70033) | no | Taxonomic ceiling | medium |
 | Dual-branch coral classification (not read in full) | 2026 | IJEECS | [doi](https://doi.org/10.11591/ijeecs.v43.i1.pp207-218) | no | Texture vs colony gap | medium |
-| Texture or structure two-level classifier (not read in full) | 2019 | Knowl.-Based Syst. | [doi](https://doi.org/10.1016/j.knosys.2019.104891) | no | Texture vs colony gap | low |
 | CATAMI benchmark and BenthicSage | 2026 | arXiv | [2612.23650](https://arxiv.org/abs/2612.23650) | yes | Newest benthic VLMs | low |
 | BioCLIP 2 (not read in full) | 2025 | NeurIPS | [2505.23883](https://arxiv.org/abs/2505.23883) | yes | Newer model | low |
 | BioCLIP 2.5 Huge (model page) | 2026 | HF | [page](https://imageomics.github.io/bioclip-ecosystem/pages/models.html) | yes | Newest BioCLIP | low |
@@ -357,14 +365,15 @@ crops; per-site genus shares, expert samples per site; group shares, nothing new
   (kappa values) and Ninio et al. 2003 (SciSpace); Raphael et al. 2020 (web fetch of the article;
   its data availability statement was not in the fetched text). **Abstract or summary only:**
   Raphael & Iluz 2026 (the MDPI page was held behind a pending permission prompt), Kishi et al.,
-  Sa-ngadsup & Koopipat, Gómez-Ríos et al., ZLaP, ATC, Agreement-on-the-Line, Woo et al., BioCLIP 2.
+  Sa-ngadsup & Koopipat, ZLaP, ATC, Agreement-on-the-Line, Woo et al., BioCLIP 2.
 - **Not reachable or not searched:** ReefNet's BioCLIP fine-tuning code (their GitHub repo
   `reefnet-project/reefnet-pytorch-models` holds only timm data loaders; the organisation page was
   rate-limited once and not retried); Google Scholar and Semantic Scholar (no connector; not
   searched); Papers with Code (not searched); the iNaturalist API refused automated access (GBIF's
   copy of iNaturalist research-grade records was used instead).
 - **Questions not answered:** whether the Hugging Face checkpoint is the paper's BioCLIP-FT, and with
-  which normalisation and patch size it was trained; ReefNet's exact per-genus training counts; the
+  which normalisation (the paper gives ReefNet's statistics for its models "unless otherwise
+  specified", but not for BioCLIP) and patch size it was trained; ReefNet's exact per-genus training counts; the
   model's own learned logit scale; the physical scale (mm per pixel) of the Eilat photos; whether
   INPA's survey counts living colonies only; which CoralscapesV2 sites are in the Gulf of Aqaba
   (anonymised).

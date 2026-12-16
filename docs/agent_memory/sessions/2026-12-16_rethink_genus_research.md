@@ -41,7 +41,7 @@ H6 over-confidence; H7 label noise in ReefNet.
 
 ## Conclusions
 1. Ranked directions: (1) use the model as trained: 1b logit adjustment with ReefNet's label counts
-   (CPU, start here), 1a texture patches / context squares (T4), both first on CoralscapesV2's
+   (CPU, start here), 1a context squares and ReefNet's normalisation (T4), both first on CoralscapesV2's
    labelled regions; (2) a yardstick that can see change: CoralscapesV2 go/no-go, a blind
    growth-form "impossible answer" check by the lead, optional disagreement with ReefNet's Qwen3-VL
    LoRA; (3) separately, the lead's call: Eilat expert labels for the massive complex.
@@ -62,3 +62,16 @@ H6 over-confidence; H7 label noise in ReefNet.
 ## Learned about working with the lead
 - She wants the reasoning from the record and the literature, with plain-word definitions, and
   every unread source marked as such.
+
+## Later the same day: correction and plan
+- The lead pointed out that the texture-patch half of 1a repeated the full-resolution window idea
+  stopped earlier that day (colonies too small; smaller squares mean enlarging, away from the
+  training input). The doc was corrected: 1a is the context square only. Lesson: when a proposal
+  shares its motivation with a closed attempt, say in the proposal itself what is different, or drop it.
+- The 2026-12-15 survey-prior rule R7 is close kin to logit adjustment and lowered CoralscapesV2's
+  9-class mean (0.338 to 0.304); now cited in 1b, with lower expectations.
+- Found: ReefNet v1 appendix A.3.1 gives its normalisation, mean (0.385, 0.419, 0.341), std (0.162,
+  0.177, 0.158), for its models "unless otherwise specified"; the BioCLIP paragraph doesn't say. Our
+  checkpoint ships OpenAI's. Now a step of its own in the plan.
+- Plan with measurements, rules and expectations: `docs/experiments/2026-12-16_genus_plan/README.md`
+  (proposed, awaiting the lead).
