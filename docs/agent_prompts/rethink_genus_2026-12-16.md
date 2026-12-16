@@ -7,7 +7,7 @@ Code session with the repo attached).
 
 I want you to step back and rethink how we can improve **genus classification** in my Red Sea coral
 project. Take your time. This is a research and thinking task, not an implementation task: read the
-code and the record of what we did, search the literature and the web (web search, alphaXiv,
+code itself, the record of what we did, search the literature and the web (web search, alphaXiv,
 GitHub, Hugging Face, Papers with Code, Google Scholar / Semantic Scholar), and come back with a
 small number of well-argued proposals. Look things up yourself; don't ask me for anything you can
 find.
@@ -50,6 +50,33 @@ find.
 7. `docs/agent_memory/README.md` ("Current understanding") and the 2026-12-16 session notes.
 8. The 2026-12-06 literature sweep: `docs/agent_memory/sessions/2026-12-06_literature_sweep_label_free.md`
    (don't redo it; update it where newer work exists).
+
+## Read the code too
+
+Clone the repo (branch `feat/classification`) and read the code, not just the docs: the docs say
+what we meant to do, the code says what actually happens to a crop. Trace one crop end to end and
+check every step against the docs and against how the models expect their input:
+
+- **Photo and mask:** `src/coralid/images.py` (the 2,560 px frame), `masks.py`,
+  `segmentation.py`, `configs/iou60_sta55_pts32.yaml`; CoralSCOP in `third_party/CoralSCOP`
+  (`git submodule update --init`).
+- **Filters and crop:** `filters.py`, `manifest.py`, `crops.py` (padding, black background).
+- **Model input and scoring:** `encoders.py` (the open_clip preprocessing: resize and centre crop),
+  `zero_shot.py` (how text and image features become probabilities, the temperature),
+  `genera.py` and `configs/genera.yaml` (labels and every prompt set), `baseline.py`, `batch.py`.
+- **After scoring:** `postprocess.py`, `gatekeeper.py` (and the training script in
+  `docs/experiments/2026-12-14_usable_classifier/`), `evaluation.py`, `predictions.py`,
+  `label_free.py`.
+- **Recent experiments:** `coralscapes.py`, `coralscapes_hint.py`, `answer_rules.py`, `patches.py`.
+- **The notebooks** that run it all: `notebooks/02_zero_shot.ipynb` and the legacy
+  `notebooks/legacy/weak_classification.ipynb` the pipeline was ported from.
+- **How ReefNet fine-tuned BioCLIP** (their GitHub code and model card): compare their image
+  preprocessing, prompt format and label strings with ours.
+
+Write down anything that differs from what the docs say, any bug, and any choice that may hurt genus
+naming (for example: the crop format versus what BioCLIP was fine-tuned on, the prompt strings
+versus ReefNet's label format, the softmax temperature, colour handling). Say for each whether it
+could explain the errors, and how cheaply it could be checked.
 
 ## What we learned the hard way (details in the attempts log)
 
@@ -110,15 +137,17 @@ A **document** (a doc in this Project), not a chat answer, in plain words with e
 defined once:
 
 1. **Bottom line:** the 2-3 directions you recommend, ranked, and the one to start with.
-2. **For each direction:** the idea; the evidence (sources, how solid: data size, fair baseline,
+2. **What the code does to a crop,** step by step, and what you found reading it: differences from
+   the docs, bugs, and choices that may hurt genus naming, each with how to check it.
+3. **For each direction:** the idea; the evidence (sources, how solid: data size, fair baseline,
    anything on Red Sea or similar imagery); why it should transfer to Eilat, and the cheap early
    check that would tell us it doesn't; what it costs (GPU, CPU, my labelling time); the decision
    rule we would fix before running; the main risk.
-3. **Considered and set aside,** with one line each on why.
-4. **The evaluation question:** what you think we can honestly claim on Eilat, and how.
-5. **Sources table:** title, year, venue, link, code (yes / no), what it answers, relevance (high /
+4. **Considered and set aside,** with one line each on why.
+5. **The evaluation question:** what you think we can honestly claim on Eilat, and how.
+6. **Sources table:** title, year, venue, link, code (yes / no), what it answers, relevance (high /
    medium / low).
-6. **Coverage:** every source or page you couldn't read (blocked, paywalled, snippet only) and every
+7. **Coverage:** every source or page you couldn't read (blocked, paywalled, snippet only) and every
    question you couldn't answer well. Try other routes first (arXiv, alphaXiv, the authors' site,
    GitHub README, Semantic Scholar). Never present a partial check as a conclusion.
 
