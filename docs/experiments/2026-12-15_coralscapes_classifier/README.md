@@ -349,3 +349,17 @@ Reading (Claude): on our photos C behaves like A: most of its effect is turning 
 Stylophora into Pocillopora (now 4x its survey share) and sending some hard-coral answers to
 not_coral. Stylophora, the survey's third commonest genus, loses answers. Whether those changes are
 right is what the blind pair choices measure; the survey says many of the new Pocillopora are not.
+
+### Step 4, the blind pair-choice sample (2026-12-16, `build_r2.py`, drawn once)
+
+- Photos excluded: 571 (every photo in an earlier labelling sample `<reports>/*/items.parquet`,
+  Assaf's photos, and the 24 of `exclude_from_R2.csv`).
+- Pool of changed crops by new answer: Pocillopora 344, not_coral 194, Porites 63, Acanthastrea 23,
+  Lobophyllia 21, Millepora 14, Galaxea 8. Drawn round-robin (one per answer per round, one per
+  photo) to 100: Acanthastrea, Lobophyllia, Pocillopora, not_coral, Porites 16 each, Millepora 13,
+  Galaxea 7. Plus 20 calibration pairs from CoralscapesV2 test sites. 120 pairs in all.
+- Reference pictures: 6 per answer, except Seriatopora 3 and **Leptastrea 0** (no confident
+  Leptastrea crop outside the excluded photos, and CoralscapesV2 has no Leptastrea): a Leptastrea
+  option shows its name only.
+- The review runs in the notebook (step 5, `review.py`); answers go to `r2_answers.csv`; the key
+  (`r2_key.csv`) says which option is which and is not shown.
