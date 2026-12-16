@@ -363,3 +363,25 @@ right is what the blind pair choices measure; the survey says many of the new Po
   option shows its name only.
 - The review runs in the notebook (step 5, `review.py`); answers go to `r2_answers.csv`; the key
   (`r2_key.csv`) says which option is which and is not shown.
+
+## Amendment 2026-12-16 (the lead, before any labelling or scoring on Eilat): how C is judged on Eilat
+
+**Why:** the blind genus pair choices cannot validate genus: the lead is not a coral expert, and the
+contrasts that matter (Acropora / Stylophora vs Pocillopora) are beyond a non-expert. The only genus
+validation on Eilat is Assaf's set. Its labels (not any result) were counted: among the 51 in-set rows,
+14 are corals C could fix (Porites 6, Millepora 4, Pocillopora 2, Acanthastrea 2; no Galaxea) and 6
+are corals C could break (Acropora 5, Stylophora 1); 4 more rows are soft corals (out of set).
+Words: an "override rule" is one label of `CHANGING` (porites, pocillopora, lobophylliidae,
+millepora, galaxea, soft coral): when C is sure (p >= 0.5) of it, BioCLIP's answer must agree.
+
+**R2 replaced:** the genus pair choices are dropped (not done). Instead the lead answers one question,
+"what is inside the red outline? hard coral / soft coral / something else / can't tell", for the 16
+crops of the R2 sample that the soft-coral rule sends to not_coral (`soft_review.py`). The soft-coral
+rule is kept only if at least 75% of her decided answers are not "hard coral" (`score_soft_check.py`).
+
+**R3 replaced (`assaf_rules.py`, once):** each rule alone on top of today's pipeline, on Assaf's
+landscape rows. Fixed = not right today and right with the rule; broken = right today and not right
+with it. Right: an in-set row answered with the expert's genus; a soft-coral row answered not_coral.
+A rule is kept only if fixed > broken (no change on the set = no evidence = not kept). With the kept
+rules together, the in-set rows must have at most 15 wrong (today 15), else none is kept. The survey
+mix is reported beside it as supporting evidence. The design is dry-run tested on made-up data.
