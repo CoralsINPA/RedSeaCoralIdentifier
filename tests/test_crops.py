@@ -241,3 +241,52 @@ def test_pad_to_square_keeps_the_whole_crop_centred():
     out = pad_to_square(crop)
     assert out.shape == (30, 30, 3)
     assert (out[10:20] == 200).all() and (out[:10] == 0).all()
+
+
+# --------------------------------------------------------------------------- context squares
+
+
+def test_context_square_window_is_centred_with_side_1_2_times_the_longer_side():
+    from coralid.crops import context_square_window
+
+    w = context_square_window([100, 50, 40, 20])
+    assert w.side == 48
+    assert (w.x0 + w.side / 2, w.y0 + w.side / 2) == (120, 60)
+    assert context_square_window([0.5, 0.5, 10.0, 10.0], factor=1.0).side == 10
+    with pytest.raises(ValueError):
+        context_square_window([0, 0, 0, 5])
+
+
+def test_context_square_keeps_real_surroundings_and_ignores_the_mask():
+    from coralid.crops import context_square
+
+    img = np.arange(200 * 300 * 3, dtype=np.uint32).reshape(200, 300, 3).astype(np.uint8)
+    sq = context_square(img, [100, 80, 50, 25])
+    assert sq.shape == (60, 60, 3)
+    np.testing.assert_array_equal(sq, img[63:123, 95:155])  # centre y 92.5, rounded up
+
+
+def test_context_square_pads_black_only_where_it_leaves_the_photo():
+    from coralid.crops import context_square, context_square_window
+
+    img = np.full((100, 100, 3), 200, np.uint8)
+    bbox = [0, 40, 30, 20]  # touches the left edge
+    w = context_square_window(bbox)
+    sq = context_square(img, bbox)
+    assert sq.shape == (36, 36, 3)
+    assert w.x0 == -3
+    assert (sq[:, :3] == 0).all() and (sq[:, 3:] == 200).all()
+    assert w.padded_share(img.shape) == pytest.approx(3 / 36)
+    inside = context_square_window([30, 30, 20, 20])
+    assert inside.padded_share(img.shape) == 0.0
+
+
+def test_context_square_outside_the_photo_is_none_and_fill_square_checks_shapes():
+    from coralid.crops import SquareWindow, context_square, fill_square
+
+    img = np.zeros((10, 10, 3), np.uint8)
+    assert context_square(img, [50, 50, 5, 5]) is None
+    with pytest.raises(ValueError):
+        fill_square(np.zeros((3, 3, 3), np.uint8), SquareWindow(0, 0, 5), img.shape)
+    mask = fill_square(np.ones((5, 4), bool), SquareWindow(-1, 0, 5), img.shape)
+    assert mask.shape == (5, 5) and not mask[:, 0].any() and mask[:, 1:].all()

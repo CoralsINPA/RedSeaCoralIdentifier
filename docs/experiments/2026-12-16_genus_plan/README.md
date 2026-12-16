@@ -1,6 +1,7 @@
-# 2026-12-16: genus plan after the rethink (proposed, awaiting the lead)
+# 2026-12-16: genus plan after the rethink (approved)
 
-Nothing in this plan has run. Background and evidence: `docs/research/2026-12-16_rethink_genus.md`.
+**Approved by the lead on 2026-12-16** (she asked for its implementation); the measurements and
+rules below are fixed from that date. Nothing in this plan has run. Background and evidence: `docs/research/2026-12-16_rethink_genus.md`.
 Once the lead approves it, this README fixes the measurements and rules below. Each step still gets
 its own experiment folder, with these rules copied into its README before it runs, and an entry in
 `docs/attempts_log.md` afterwards.
@@ -47,6 +48,12 @@ Cheapest first, one cause per step. Steps 1, 2 and 3 do not depend on each other
 step 3 uses the normaliser step 2 chooses. The CPU steps come first, so a refused T4 blocks nothing.
 
 ### Step 0. Set up (half a day, no GPU)
+
+**Code done 2026-12-16** (tests on synthetic data): `coralid.logit_adjust` (offsets, adjusted
+probabilities, ReefNet label counts), `coralid.encoders` normaliser option (`openai` default,
+unchanged; `reefnet`) and `OpenClipEncoder.preprocess_square` (whole square, no centre crop),
+`coralid.crops.context_square`, `coralid.plan_metrics` (K1-K10 and the pass rules). ReefNet's
+normalisation values checked against the v1 PDF text (appendix A.3.1): they match.
 
 - Approve and commit this plan.
 - Read ReefNet's per-genus training counts in Colab from Hugging Face `ReefNet/ReefNet-1.0`
