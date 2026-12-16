@@ -89,6 +89,14 @@ seven look-alike genera: 12.3% of 3,064.
 - **Every photo is larger than its mask frame** (1,714 of 1,714): originals have a long side of
   3,648 px (1,031 photos), 4,000 (216) or 4,608 (467), median scale 1.43 to the 2,560 px frame. The
   pipeline works on photos shrunk by 1.4-1.8x before anything else; that detail has never been used.
+- **Why the shrink** (traced after the run): `CoralMasking.ipynb` cell 8 shrinks any photo whose long
+  side exceeds 2,560 px before CoralSCOP, with the comment "Resize if massive (> 2.5K) to prevent
+  OOM"; `coralid` kept it for parity (`images.frame_for`, `sam.max_side`, commit 12caaea). It does not
+  change what the model sees: CoralSCOP builds SAM at `image_size = 1024`
+  (`third_party/CoralSCOP/segment_anything/build_sam.py`) and its predictor resizes the long side to
+  1024 (`predictor.py`, `ResizeLongestSide`). It only bounds memory: masks are returned at the input
+  size, hundreds per photo. So crops and windows could be cut from the original photo by scaling the
+  mask and bbox up, without segmenting again.
 
 Not done (stopped by the rule). Any variant from here (e.g. smaller windows cut from the original
 photos) is designed **after** seeing these numbers and is recorded as such.
