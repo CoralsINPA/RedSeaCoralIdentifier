@@ -1,0 +1,30 @@
+# Handoff, 2026-12-16 (night): genus plan implemented, ready to run
+
+Read this, then `handoff_2026-12-16.md` (ground rules, Colab notes still hold). Branch
+`feat/classification`; `ruff check .`, `ruff format --check .`, `pytest -q` (696 pass) before every
+commit. Session note: `agent_memory/sessions/2026-12-16_genus_plan_implementation.md`.
+
+## State per step of `experiments/2026-12-16_genus_plan/README.md` (approved)
+
+| Step | State | Where |
+|---|---|---|
+| 0 Set up | **done**: code + tests; ReefNet normaliser checked against the paper | `coralid.logit_adjust`, `plan_metrics`, `encoders`, `crops.context_square` |
+| 1 Logit adjustment (CPU) | **ready**, README committed; not run (needs Drive access in Colab, the lead's click) | `experiments/2026-12-16_logit_adjustment/` |
+| 2-3 Normaliser, context squares (T4) | **ready**, README committed; not run; **needs the lead's go-ahead for the T4** | `experiments/2026-12-16_normaliser_and_context/` |
+| 4 Choose, check, guard | not started (after 1-3) | plan |
+| S1, S2 side checks | not started; each needs the lead's explicit go-ahead | plan |
+
+## How to run
+`notebooks/explore/genus_plan.ipynb` in Colab (open it from the branch; set `BRANCH =
+"feat/classification"` and `DATA_ROOT` in the first code cell). Cells 1a then 1b (CPU). If a K6
+fires (> 40%), set `STEP_FOLDER` and run the K7 cell, read the sheet, show it to the lead, stop.
+S1 then S2 on a T4 after the lead says go. Paste results into each step's README ("Results"),
+add an `attempts_log.md` row (rows marked "designed" exist for steps 1 and 2-3), update this
+handoff. Dry run of every script: `python docs/experiments/2026-12-16_genus_plan/dry_run.py`.
+
+## Open questions for the lead
+- Steps 2-3: is a comparison baseline re-encoded from the stored windows (not the full-frame
+  features) acceptable, and the parity bar (90% same top genus on 50 regions, median cosine
+  >= 0.95)? Colour-matched and blurred variants raise session 1 to about 84,000 image passes.
+- Interpretations fixed in the step READMEs: Millepora's median offset over the 19 others; K6's
+  denominator (today's genus answers; newly answered reported apart).
