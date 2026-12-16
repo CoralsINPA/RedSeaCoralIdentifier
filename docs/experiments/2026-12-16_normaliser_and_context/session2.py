@@ -135,8 +135,10 @@ def keyed(t):
 
 for c in candidates:
     ch = churn(today, tables[c], GENERA)
-    stage2[c].update({"K6": ch["share"], "changed": ch["changed"], "newly_answered": ch["newly_answered"]})
-    stage2[c].update(stage2_verdict(stage2["today"]["K5"], stage2[c]["K5"], ch["share"]))
+    stage2[c].update({"K6": ch["share"], "changed": ch["changed"], "newly_answered": ch["newly_answered"],
+                      "K7_trigger_share": ch["trigger_share"]})
+    stage2[c].update(stage2_verdict(stage2["today"]["K5"], stage2[c]["K5"], ch["share"],
+                                    trigger_share=ch["trigger_share"]))
     stage2[c]["K9_look"] = stage2[c]["K9_pavona"] > K9_PAVONA_LOOK
     sub = folder / c
     sub.mkdir()

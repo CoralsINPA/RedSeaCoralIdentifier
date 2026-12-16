@@ -22,7 +22,13 @@ S1 then S2 on a T4 after the lead says go. Paste results into each step's README
 add an `attempts_log.md` row (rows marked "designed" exist for steps 1 and 2-3), update this
 handoff. Dry run of every script: `python docs/experiments/2026-12-16_genus_plan/dry_run.py`.
 
-## Open questions for the lead
+## Answered by the lead (2026-12-16, before any run)
+All proposals accepted; both T4 sessions approved; colour-matched kept, blurred dropped if short; newly
+answered crops count toward the 40% K7 trigger; K3 prints genera with no answers. DATA_ROOT:
+`/content/drive/MyDrive/CoralsMasking` with arielle222 (or the team account with
+`/content/drive/MyDrive/colab notebooks/CoralsMasking`).
+
+## Questions asked (now answered)
 - Steps 2-3: is a comparison baseline re-encoded from the stored windows (not the full-frame
   features) acceptable, and the parity bar (90% same top genus on 50 regions, median cosine
   >= 0.95)? Colour-matched and blurred variants raise session 1 to about 84,000 image passes.

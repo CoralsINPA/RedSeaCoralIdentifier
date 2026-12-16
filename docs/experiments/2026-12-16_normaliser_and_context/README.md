@@ -69,6 +69,19 @@ encoding anything again).
   plan's 31,000 estimate because the colour-matched versions and the blurred variant are also
   encoded); session 2 at most 2 x 11,401.
 
+## Amendments by the lead (2026-12-16, before any run)
+
+- The readings above (Millepora's median offset over the other 19; K6's denominator; K3 without
+  genera that have no answers) and, for steps 2-3, the comparison baseline re-encoded from the
+  stored windows with its parity bar: **accepted**.
+- **K7 trigger:** crops newly answered (set aside today, a genus now) count toward the 40%
+  trigger: `trigger_share` = (changed + newly answered) / today's genus answers. The K6 share and
+  its 2% rule are unchanged.
+- **K3:** any genus with no answers is printed by name (it stays out of the mean).
+- **Both T4 sessions approved.** Colour-matched versions kept. The blurred variant is encoded
+  last in session 1, after step 3's verdict is saved (`verdicts_before_blurred.json`), and is
+  dropped (`RUN_BLURRED = False`) if the session runs short; it never decides anything.
+
 ## Rules copied from the plan (verbatim)
 
 ## Goal and what stays fixed

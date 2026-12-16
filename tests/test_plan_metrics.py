@@ -86,6 +86,7 @@ def test_k3_precision_counts_answers_on_their_class_and_skips_unanswered_genera(
     assert table.loc["pavona", "precision"] == 0  # 43 answers, none on pavona regions
     assert table.loc["lobophylliidae", "precision"] == 1.0
     assert np.isnan(table.loc["stylophora", "precision"])
+    assert "stylophora" in table.attrs["no_answers"] and "porites" not in table.attrs["no_answers"]
     defined = table["precision"].dropna()
     assert mean == pytest.approx(defined.mean())
 
@@ -162,6 +163,7 @@ def test_churn_counts_changes_among_todays_genus_answers_and_newly_answered_apar
     assert c["changed"] == 2  # Acropora -> Pocillopora; Galaxea -> set aside (Pavona 0.9)
     assert c["share"] == pytest.approx(2 / 3)
     assert c["newly_answered"] == 1  # the set-aside Pavona became Porites
+    assert c["trigger_share"] == pytest.approx(3 / 3)  # newly answered counts toward the trigger
     ft = {(r["from"], r["to"]): r["n"] for _, r in c["from_to"].iterrows()}
     assert ft == {("Acropora", "Pocillopora"): 1, ("Galaxea", UNIDENTIFIABLE): 1}
     with pytest.raises(ValueError):
@@ -197,3 +199,6 @@ def test_stage2_rules():
     assert stage2_verdict(0.21, 0.20, 0.45)["status"] == "K7 needed"
     assert stage2_verdict(0.21, 0.20, 0.45, k7_clash_share=0.5)["status"] == "stopped: K7"
     assert stage2_verdict(0.21, 0.20, 0.45, k7_clash_share=0.2)["status"] == "passed"
+    # newly answered crops can push the 40% trigger even when the changed share is below it
+    assert stage2_verdict(0.21, 0.20, 0.30, trigger_share=0.42)["status"] == "K7 needed"
+    assert stage2_verdict(0.21, 0.20, 0.30, trigger_share=0.38)["status"] == "passed"

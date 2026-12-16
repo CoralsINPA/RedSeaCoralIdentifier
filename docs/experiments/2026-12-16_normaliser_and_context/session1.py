@@ -5,7 +5,9 @@
 # (step 2), then context squares and blurred context squares under the normaliser step 2's rule
 # picks (step 3), raw and colour-matched. Resumable: encoded parts go to
 # <reports>/genus_session1_parts/ (new files only); results to a new
-# <reports>/genus_session1_<date>/. Optional globals (dry run): ENC, V2_STORE, N_PARITY.
+# <reports>/genus_session1_<date>/. Optional globals: RUN_BLURRED (default True; the blurred variant
+# is encoded last, after step 3's verdict is saved, and may be dropped if the session runs short),
+# and for the dry run ENC, V2_STORE, N_PARITY.
 import json
 from pathlib import Path
 
@@ -173,21 +175,36 @@ step2_passed = bool(verdicts["step2_raw"]["passed"])
 chosen = "reefnet" if step2_passed else "openai"
 print("STEP 2 stage 1 (raw):", "PASSED" if step2_passed else "FAILED", "| step 3 uses the", chosen, "normaliser")
 
-ctx_variants = {f"{v}_{chosen}_{c}": (v, c, chosen) for v in ("context", "blurred") for c in ("raw", "matched")}
+ctx_variants = {f"context_{chosen}_{c}": ("context", c, chosen) for c in ("raw", "matched")}
 feats.update(run_variants(ctx_variants))
 base_names = [f"masked_{chosen}_{c}" for c in ("raw", "matched")]
 common(base_names + list(ctx_variants))
 for name in base_names + list(ctx_variants):
     scores[name] = score_variant(feats[name], name.rsplit("_", 1)[1])
-for v in ("context", "blurred"):
-    for c in ("raw", "matched"):
-        verdicts[f"step3_{v}_{c}"], k2s[f"step3_{v}_{c}"] = compare(
-            scores[f"{v}_{chosen}_{c}"], scores[f"masked_{chosen}_{c}"], K1_GAIN_STEP_3)
-step3_passed = bool(verdicts["step3_context_raw"]["passed"])  # blurred: reported only
+for c in ("raw", "matched"):
+    verdicts[f"step3_context_{c}"], k2s[f"step3_context_{c}"] = compare(
+        scores[f"context_{chosen}_{c}"], scores[f"masked_{chosen}_{c}"], K1_GAIN_STEP_3)
+step3_passed = bool(verdicts["step3_context_raw"]["passed"])
 print("STEP 3 stage 1 (context, raw):", "PASSED" if step3_passed else "FAILED")
+folder = new_report_folder(cfg.reports_dir, "genus_session1")
+(folder / "verdicts_before_blurred.json").write_text(json.dumps(
+    {"step2_passed": step2_passed, "normaliser": chosen, "step3_passed": step3_passed}, indent=1))
+
+# --- 2b. the blurred variant (reported only, never chosen; last, so it can be dropped) -------------
+if globals().get("RUN_BLURRED", True):
+    blur_variants = {f"blurred_{chosen}_{c}": ("blurred", c, chosen) for c in ("raw", "matched")}
+    feats.update(run_variants(blur_variants))
+    names = base_names + list(ctx_variants) + list(blur_variants)
+    common(names)  # same regions as context and masked (rescored if any region dropped)
+    for name in names:
+        scores[name] = score_variant(feats[name], name.rsplit("_", 1)[1])
+    for c in ("raw", "matched"):
+        verdicts[f"step3_blurred_{c}"], k2s[f"step3_blurred_{c}"] = compare(
+            scores[f"blurred_{chosen}_{c}"], scores[f"masked_{chosen}_{c}"], K1_GAIN_STEP_3)
+else:
+    print("blurred variant skipped (RUN_BLURRED = False)")
 
 # --- 3. save ---------------------------------------------------------------------------------------
-folder = new_report_folder(cfg.reports_dir, "genus_session1")
 summary = pd.DataFrame({n: {"n": s["n"], "K1": s["K1"], "K3": s["K3"], "K10": s["K10"]} for n, s in scores.items()}).T
 summary.to_csv(folder / "stage1_scores.csv")
 pd.DataFrame(verdicts).T.to_csv(folder / "stage1_verdicts.csv")
@@ -207,5 +224,8 @@ print("\nscores:\n", summary.round(4).to_string())
 print("\nverdicts:\n", pd.DataFrame(verdicts).T.to_string())
 print("\nK1 by class (raw):\n", pd.concat({n: s["k1"]["share"] for n, s in scores.items() if n.endswith("raw")}, axis=1).round(3).to_string())
 print("\nK3 by genus (raw):\n", pd.concat({n: s["k3"]["precision"] for n, s in scores.items() if n.endswith("raw")}, axis=1).round(3).to_string())
+for n, sc in scores.items():
+    if sc["k3"].attrs.get("no_answers"):
+        print(f"K3 {n}: no answers for {sc['k3'].attrs['no_answers']} (left out of the mean)")
 print("\nresult:", result)
 print("folder:", folder)

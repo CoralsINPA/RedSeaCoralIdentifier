@@ -111,6 +111,9 @@ pd.concat(k4_tables, names=["colour", "variant"]).to_csv(folder / "stage1_K4_unn
 print("\nStage 1 (CoralscapesV2):\n", s1.round(4).to_string())
 print("\nK1 by class (raw):\n", pd.concat({n: k1_tables[("raw", n)]["share"] for n in SCALES}, axis=1).round(3).to_string())
 print("\nK3 by genus (raw):\n", pd.concat({n: k3_tables[("raw", n)]["precision"] for n in SCALES}, axis=1).round(3).to_string())
+for key, t in k3_tables.items():
+    if t.attrs.get("no_answers"):
+        print(f"K3 {key}: no answers for {t.attrs['no_answers']} (left out of the mean)")
 print("\nK4 (raw):\n", pd.concat({n: k4_tables[("raw", n)] for n in SCALES}).round(3).to_string())
 passed = bool(stage1[("raw", "scale 1 (decides)")]["passed"])
 print("\nSTAGE 1 (raw colours, scale 1):", "PASSED" if passed else "FAILED")
@@ -150,8 +153,10 @@ if passed or globals().get("DRY_RUN_FORCE_STAGE2"):  # the flag: dry run only
     for name in list(SCALES)[1:]:
         c = churn(tables["today"], tables[name], GENERA)
         stage2[name].update({"K6": c["share"], "changed": c["changed"],
-                             "newly_answered": c["newly_answered"]})
-        v = stage2_verdict(stage2["today"]["K5"], stage2[name]["K5"], c["share"])
+                             "newly_answered": c["newly_answered"],
+                             "K7_trigger_share": c["trigger_share"]})
+        v = stage2_verdict(stage2["today"]["K5"], stage2[name]["K5"], c["share"],
+                           trigger_share=c["trigger_share"])
         stage2[name].update(v)
         stage2[name]["K9_look"] = stage2[name]["K9_pavona"] > K9_PAVONA_LOOK
         tag = name.split(" (")[0].replace(" ", "")

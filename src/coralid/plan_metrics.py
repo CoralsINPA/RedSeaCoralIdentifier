@@ -20,8 +20,9 @@ Eilat (stage 2; gatekeeper frozen, the Pavona and close-call rules run unchanged
   guard: rises no more than 0.02.
 - K6 `churn`: the share of today's genus answers whose answer changes (to another genus, or set
   aside: "unidentifiable" after the Pavona rule), with a from-to table. Crops set aside today
-  that get a genus answer are counted apart (`newly_answered`), not in the share. Under 2%: too
-  small, record and stop. Over 40%: K7 first.
+  that get a genus answer are counted apart (`newly_answered`), not in the share, but they do
+  count toward the 40% trigger (`trigger_share`; the lead, 2026-12-16). Under 2%: too small,
+  record and stop. Over 40%: K7 first.
 - K7 `k7_sample`: 24 random changed crops for the picture sheet (read, not computed here).
 - K9 `k9_shares`: Pavona's share of genus answers and the close-call rate (`uncertain`).
 
@@ -157,6 +158,7 @@ def k3_precision(
             {"genus": name, "answers": n, "right": right, "precision": right / n if n else np.nan}
         )
     table = pd.DataFrame(rows).set_index("genus")
+    table.attrs["no_answers"] = [g for g in table.index if table.loc[g, "answers"] == 0]
     return table, float(table["precision"].mean())
 
 
@@ -259,7 +261,9 @@ def churn(before: pd.DataFrame, after: pd.DataFrame, genera: Sequence[str]) -> d
     """K6 between two `eilat_table`s of the same crops.
 
     `share`: changed answers among today's genus answers; `from_to`: counts of (before, after)
-    among them; `newly_answered`: crops that were not a genus answer and now are; `changed_uids`.
+    among them; `newly_answered`: crops that were not a genus answer and now are; `changed_uids`;
+    `trigger_share`: (changed + newly answered) / today's genus answers, the share the 40% K7
+    trigger reads (the lead, 2026-12-16, before any run).
     """
     b, a = _keyed(before), _keyed(after)
     if set(b.index) != set(a.index):
@@ -274,11 +278,13 @@ def churn(before: pd.DataFrame, after: pd.DataFrame, genera: Sequence[str]) -> d
         .reset_index()
     )
     n_was = int(was.sum())
+    newly = int((~was & a.isin(list(genera))).sum())
     return {
         "genus_answers_before": n_was,
         "changed": int(changed.sum()),
         "share": float(changed.sum() / n_was) if n_was else float("nan"),
-        "newly_answered": int((~was & a.isin(list(genera))).sum()),
+        "newly_answered": newly,
+        "trigger_share": float((changed.sum() + newly) / n_was) if n_was else float("nan"),
         "from_to": from_to,
         "changed_uids": list(b.index[changed]),
     }
@@ -311,19 +317,22 @@ def stage2_verdict(
     churn_share: float,
     k7_clash_share: float | None = None,
     k5_max_rise: float = K5_MAX_RISE,
+    trigger_share: float | None = None,
 ) -> dict[str, object]:
-    """Stage 2 by the plan's rules.
+    """Stage 2 by the plan's rules. `churn_share` decides the 2% rule; `trigger_share` (default:
+    `churn_share`) decides the 40% K7 trigger.
 
     `status`: "stopped: churn under 2%" (too small to matter), "K7 needed" (churn over 40% and
     no K7 reading yet), "stopped: K7" (more than a third of K7's crops clash), "failed: K5", or
     "passed".
     """
     k5_ok = (k5_after - k5_before) <= k5_max_rise + 1e-12
+    trigger = churn_share if trigger_share is None else trigger_share
     if churn_share < K6_TOO_SMALL:
         status = "stopped: churn under 2%"
-    elif churn_share > K6_LOOK_FIRST and k7_clash_share is None:
+    elif trigger > K6_LOOK_FIRST and k7_clash_share is None:
         status = "K7 needed"
-    elif churn_share > K6_LOOK_FIRST and k7_clash_share > 1 / 3:
+    elif trigger > K6_LOOK_FIRST and k7_clash_share > 1 / 3:
         status = "stopped: K7"
     elif not k5_ok:
         status = "failed: K5"

@@ -61,6 +61,16 @@ Each cell runs with a tee to `<reports>/colab_log_genus_step1_<date>.txt`
   `uncertain`. Pavona above 1% means a look before going on.
 - **K10 on Eilat:** mean merged top probability over the gatekeeper's answered crops.
 
+## Amendments by the lead (2026-12-16, before any run)
+
+- The readings above (Millepora's median offset over the other 19; K6's denominator; K3 without
+  genera that have no answers) and, for steps 2-3, the comparison baseline re-encoded from the
+  stored windows with its parity bar: **accepted**.
+- **K7 trigger:** crops newly answered (set aside today, a genus now) count toward the 40%
+  trigger: `trigger_share` = (changed + newly answered) / today's genus answers. The K6 share and
+  its 2% rule are unchanged.
+- **K3:** any genus with no answers is printed by name (it stays out of the mean).
+
 ## Rules copied from the plan (verbatim)
 
 ## Goal and what stays fixed
