@@ -155,6 +155,7 @@ def main(steps):
             parts = sorted((cfg.reports_dir / "genus_session1_parts").iterdir())
             run(SESSION / "session1.py", {**env, "V2_STORE": store, "N_PARITY": 10})  # resumes
             assert sorted((cfg.reports_dir / "genus_session1_parts").iterdir()) == parts
+            run(SESSION / "session1.py", {**env, "N_PARITY": 10, "PARITY_POST_HOC": True})
         if "session2" in steps:
             env2 = {**env, "DRY_RUN_FORCE_CANDIDATES": True}
             run(SESSION / "session2.py", env2)

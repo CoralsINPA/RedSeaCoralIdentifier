@@ -5,7 +5,7 @@ statistics instead of OpenAI's (step 2)? Does a context square with real surroun
 whole, do better than today's masked crop (step 3)? Steps 2 and 3 of the approved genus plan
 (`../2026-12-16_genus_plan/README.md`). Assaf's set is not used.
 
-**Status:** session 1 run 2026-12-20 (T4, arielle222): **stopped at parity** (rule fixed before the run); nothing encoded beyond the 50 parity regions. Waiting for the lead. Two T4 sessions; each needs the lead's go-ahead. The rules below are copied
+**Status:** session 1 run 2026-12-20 (T4, arielle222): **stopped at parity** (rule fixed before the run); nothing encoded beyond the 50 parity regions. The lead chose a post-hoc parity check (below), fixed before it runs. Two T4 sessions; each needs the lead's go-ahead. The rules below are copied
 verbatim from the plan; the section after them says how the code reads them. Nothing here
 changes after a result is seen.
 
@@ -81,6 +81,25 @@ encoding anything again).
 - **Both T4 sessions approved.** Colour-matched versions kept. The blurred variant is encoded
   last in session 1, after step 3's verdict is saved (`verdicts_before_blurred.json`), and is
   dropped (`RUN_BLURRED = False`) if the session runs short; it never decides anything.
+
+## Post-hoc parity rule (the lead, 2026-12-20, after the parity failure and before this check ran)
+
+**Marked post hoc:** the original bar (90% same top genus) failed at 84% with median cosine
+0.995. The lead chose to check whether the flips are near-ties before deciding. Fixed now, before
+the check is run:
+
+- Same 50 regions (seed 20261216), same crops, same encoder.
+- For each region, the stored prediction's top two genera after the Favia merge and their margin
+  (top probability minus runner-up's).
+- **Continue** (encode steps 2 and 3) only if median cosine >= 0.95 **and** every flipped region
+  had a stored margin under **0.10** and its new top genus is the stored **runner-up**.
+  Otherwise steps 2 and 3 stop for good (decision D).
+- Why this is a fair test of the code path: each variant is compared with a baseline re-encoded
+  from the same stored windows, never with the stored predictions; parity only has to show that
+  the crop, normaliser and model are the same as on 2026-12-15, and near-tie flips from JPEG
+  noise do not say otherwise. Every other rule of the step is unchanged.
+- Run with `PARITY_POST_HOC = True` set before the session 1 cell (it prints the flips, their
+  stored margins and the verdict).
 
 ## Rules copied from the plan (verbatim)
 
