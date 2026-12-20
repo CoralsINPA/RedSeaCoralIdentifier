@@ -10,9 +10,9 @@ commit. Session note: `agent_memory/sessions/2026-12-16_genus_plan_implementatio
 |---|---|---|
 | 0 Set up | **done**: code + tests; ReefNet normaliser checked against the paper | `coralid.logit_adjust`, `plan_metrics`, `encoders`, `crops.context_square` |
 | 1 Logit adjustment (CPU) | **failed stage 1** (run 2026-12-16): K1 0.334 -> 0.255; recorded, not re-tuned | `experiments/2026-12-16_logit_adjustment/` |
-| 2-3 Normaliser, context squares (T4) | **ready, approved by the lead**; not run: Colab refused a T4 on 2026-12-16 (usage limit, account arielle222). The lead's decision: wait for arielle222's GPU reset; no CPU run, no team account | `experiments/2026-12-16_normaliser_and_context/` |
-| 4 Choose, check, guard | not started (after 1-3) | plan |
-| S1 fragments (CPU) | **approved, ready** (README, script, tests committed); not run yet | `experiments/2026-12-16_fragments/` |
+| 2-3 Normaliser, context squares (T4) | **stopped for good** (2026-12-20): parity on the stored windows failed (42/50 same top genus), and the lead's post-hoc near-tie check failed too (3 of 8 flips were not near-ties) | `experiments/2026-12-16_normaliser_and_context/` |
+| 4 Choose, check, guard | **no candidate**: steps 1-3 all ended without one; Assaf's set not scored. Next: decision D (the lead's) | plan |
+| S1 fragments (CPU) | **closed, rule not met** (2026-12-20): 18.2% of genus answers are fragments, genus-mix distance 0.061 (bar 0.10) | `experiments/2026-12-16_fragments/` |
 | S2 growth-form check | not started; needs the lead's explicit go-ahead | plan |
 
 ## How to run
@@ -35,3 +35,10 @@ answered crops count toward the 40% K7 trigger; K3 prints genera with no answers
   >= 0.95)? Colour-matched and blurred variants raise session 1 to about 84,000 image passes.
 - Interpretations fixed in the step READMEs: Millepora's median offset over the 19 others; K6's
   denominator (today's genus answers; newly answered reported apart).
+
+## Where it ended (2026-12-20)
+Every step of the plan ended without a candidate: step 1 failed stage 1, steps 2-3 stopped at
+parity (twice), S1 did not meet its rule. Assaf's set was never scored. The plan's decision D is
+next and is the lead's: Eilat expert labels for the massive complex (150-200 blind labels) and the
+linear probe on stored features, or reporting the massive genera with their limits. A fair test of
+steps 2-3 would need the full CoralscapesV2 frames, not the stored windows (a new design).

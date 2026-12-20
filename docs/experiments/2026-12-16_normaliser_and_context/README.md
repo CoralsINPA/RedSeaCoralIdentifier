@@ -5,7 +5,7 @@ statistics instead of OpenAI's (step 2)? Does a context square with real surroun
 whole, do better than today's masked crop (step 3)? Steps 2 and 3 of the approved genus plan
 (`../2026-12-16_genus_plan/README.md`). Assaf's set is not used.
 
-**Status:** session 1 run 2026-12-20 (T4, arielle222): **stopped at parity** (rule fixed before the run); nothing encoded beyond the 50 parity regions. The lead chose a post-hoc parity check (below), fixed before it runs. Two T4 sessions; each needs the lead's go-ahead. The rules below are copied
+**Status:** session 1 run 2026-12-20 (T4, arielle222): **stopped at parity** (rule fixed before the run); nothing encoded beyond the 50 parity regions. The lead's post-hoc parity check (below, fixed before it ran) **also failed** on 2026-12-20: **steps 2 and 3 are stopped for good** (decision D). Two T4 sessions; each needs the lead's go-ahead. The rules below are copied
 verbatim from the plan; the section after them says how the code reads them. Nothing here
 changes after a result is seen.
 
@@ -198,6 +198,32 @@ normaliser, raw colours, against the stored full-frame features: **same top genu
 50; bar 0.90: failed)**, cosine median **0.9953** (bar 0.95: passed), minimum 0.9195. By the rule,
 the session stopped before encoding anything else. Log:
 `<reports>/colab_log_genus_session1_2026-12-16.txt` (the log name keeps the notebook's date).
+
+**2026-12-20, post-hoc parity check** (same 50 regions, rule above): the 8 flips, with the stored
+top two genera and their margin:
+
+| region | stored top | stored runner-up | stored margin | new top | cosine |
+|---|---|---|---|---|---|
+| 450 | Stylophora | Lobophyllia | 0.029 | Pocillopora | 0.993 |
+| 5639 | Acropora | Echinopora | 0.007 | Echinopora | 0.997 |
+| 6117 | Platygyra | Acanthastrea | 0.022 | Acanthastrea | 0.999 |
+| 6965 | Leptastrea | Echinopora | 0.039 | Echinopora | 0.997 |
+| 7162 | Acropora | Pavona | 0.067 | Pavona | 0.956 |
+| 9717 | Millepora | Echinopora | 0.215 | Lobophyllia | 0.944 |
+| 10222 | Echinopora | Pavona | 0.007 | Platygyra | 0.985 |
+| 10362 | Millepora | Hydnophora | 0.014 | Hydnophora | 0.991 |
+
+Median stored margin over all 50 regions: 0.318. Five flips are near-ties that went to the
+runner-up; three are not (450 and 10222 went to a third genus; 9717 had a margin of 0.215 and the
+lowest cosine, 0.944). **Post-hoc rule: failed.** By the rule fixed before the check, steps 2 and
+3 stop for good; nothing beyond the 50 parity regions was encoded, and session 2 is not run.
+
+Reading (Claude): the stored windows are close to the full frames (median cosine 0.995), but not
+close enough for this model's answers, which flip on small image changes even outside near-ties.
+That instability is itself a finding: a JPEG copy at most 640 px wide changes 16% of top answers
+on CoralscapesV2, so input changes far larger than that (a new normaliser, a context square)
+could not have been judged on these windows. Testing them would need the full CoralscapesV2
+frames (6.75 GB) re-downloaded, a new design under decision D.
 
 An earlier start the same evening ended at once on a script bug (the CoralscapesV2 store was
 looked up from `cfg.paths.data_root`, which is empty in Colab, where the data root comes from the
