@@ -5,7 +5,7 @@ statistics instead of OpenAI's (step 2)? Does a context square with real surroun
 whole, do better than today's masked crop (step 3)? Steps 2 and 3 of the approved genus plan
 (`../2026-12-16_genus_plan/README.md`). Assaf's set is not used.
 
-**Status:** not run. Two T4 sessions; each needs the lead's go-ahead. The rules below are copied
+**Status:** session 1 run 2026-12-20 (T4, arielle222): **stopped at parity** (rule fixed before the run); nothing encoded beyond the 50 parity regions. Waiting for the lead. Two T4 sessions; each needs the lead's go-ahead. The rules below are copied
 verbatim from the plan; the section after them says how the code reads them. Nothing here
 changes after a result is seen.
 
@@ -173,4 +173,14 @@ Acropora) led the lead to drop the Acropora hint. It asks nothing of the lead be
 
 ## Results
 
-Not run yet.
+**2026-12-20, session 1 (T4), parity:** 10,543 stored windows, 10,543 stored predictions, all
+matched. On the 50 parity regions (seed 20261216), masked crop from the stored window, OpenAI
+normaliser, raw colours, against the stored full-frame features: **same top genus 0.840 (42 of
+50; bar 0.90: failed)**, cosine median **0.9953** (bar 0.95: passed), minimum 0.9195. By the rule,
+the session stopped before encoding anything else. Log:
+`<reports>/colab_log_genus_session1_2026-12-16.txt` (the log name keeps the notebook's date).
+
+An earlier start the same evening ended at once on a script bug (the CoralscapesV2 store was
+looked up from `cfg.paths.data_root`, which is empty in Colab, where the data root comes from the
+environment); fixed in commit 058c70c (`cfg.data_root`), the dry run now finds the store the same
+way. Nothing was read or written by that start.
