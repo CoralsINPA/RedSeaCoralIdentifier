@@ -6,7 +6,7 @@ masks)? Do their genus answers differ from the rest's? Side check S1 of the appr
 (`../2026-12-16_genus_plan/README.md`); the lead gave the go-ahead on 2026-12-16. CPU, reads only;
 Assaf's set is not used.
 
-**Status:** not run.
+**Status:** run 2026-12-20 (Colab); **rule not met: recorded, stop.**
 
 ## Rule copied from the plan (verbatim)
 
@@ -42,6 +42,24 @@ Assaf's set is not used.
 `<reports>/fragments_<date>/`; log `<reports>/colab_log_genus_s1_<date>.txt`. Dry run:
 `python docs/experiments/2026-12-16_genus_plan/dry_run.py s1` (passes).
 
-## Results
+## Results (run 2026-12-20)
 
-Not run yet.
+Drive: `<reports>/fragments_2026-12-20/` (`fragments.csv` with each fragment's parents,
+`genus_mix_fragments_vs_rest.csv`, `summary.json`); log `<reports>/colab_log_genus_s1_2026-12-16.txt`.
+
+- Manifest: 44,211 masks, 16,080 kept, 2,748 removed by containment (in 1,258 photos).
+- Fragments: 2,670 of the 16,080 kept crops; 2,081 of the gatekeeper's 11,401 answers;
+  **1,937 of the 10,626 genus answers = 18.2%** (bar 15%: met). Under the manifest's narrower
+  first-causer definition: 17.2%.
+- **Genus-mix distance, fragments vs the rest: 0.061** (bar 0.10: not met). Largest
+  differences: Dipsastraea +2.6 points, Favites +1.2, Platygyra +0.9 among fragments; Acropora
+  -3.8. Every genus has between 13% and 23% fragments (Favites 22.6%, Dipsastraea 20.9%).
+- Median BioCLIP confidence 0.47 (fragments) vs 0.53 (rest); median gatekeeper P(not usable)
+  0.17 vs 0.19; set aside by the gatekeeper or the Pavona rule: 27% of fragments vs 35% of the
+  rest.
+
+**Verdict: the rule is not met (share >= 0.15 but distance < 0.10).** Recorded; no "keep the
+larger mask" variant is designed. Reading: fragments are common (about one genus answer in five)
+but are named much like whole colonies, slightly more often as the massive genera (Dipsastraea,
+Favites, Platygyra) and less as Acropora, with slightly lower confidence. They are not a separate
+source of wrong genus mixes at the level the plan set.
