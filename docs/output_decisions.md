@@ -1,5 +1,7 @@
 # What the pipeline answers, and why (updated 2026-12-14)
 
+> **2026-12-20:** all of this is applied by one command, `python -m coralid final` (notebook 06); the agreed pipeline end to end is [`final_pipeline.md`](final_pipeline.md), and the full record of what was tried is [`project_record.md`](project_record.md).
+
 The decisions on what a crop's answer is, after the 20-genus zero-shot baseline, with the evidence behind each. The lead decided all of them on 2026-12-14: steps 1, 2 and 4 after the blind check, step 3 (the gatekeeper) after the usable-crop test, in place of the non-coral call and blur routing adopted earlier that day. Every number links to the experiment that produced it; the full list of attempts is `attempts_log.md`.
 
 ## The answer, step by step
