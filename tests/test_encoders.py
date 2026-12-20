@@ -146,6 +146,7 @@ def test_default_normaliser_leaves_the_models_transform_untouched():
 
 
 def test_reefnet_normaliser_changes_only_the_normalize_step():
+    pytest.importorskip("torchvision")
     from PIL import Image
     from torchvision.transforms import Normalize
 
@@ -167,6 +168,7 @@ def test_reefnet_normaliser_changes_only_the_normalize_step():
 
 
 def test_whole_image_transform_drops_the_centre_crop_and_matches_on_squares():
+    pytest.importorskip("torchvision")
     from PIL import Image
     from torchvision.transforms import CenterCrop
 
