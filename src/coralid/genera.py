@@ -70,9 +70,11 @@ class GeneraConfig:
     merges: dict[str, str] = field(default_factory=dict)  # genus -> genus it is added to
     groups: dict[str, tuple[str, ...]] = field(default_factory=dict)
     group_cutoff: float = 0.10
+    group_mode: str = "answer"  # "answer": the group replaces the genus; "flag": genus + flag
     distractors: dict[str, tuple[str, ...]] = field(default_factory=dict)  # coralid.gate
     gate_threshold: float = 0.5
     low_reliability: tuple[str, ...] = field(default_factory=tuple)  # flagged in outputs
+    min_confidence: dict[str, float] = field(default_factory=dict)  # genus -> least P to answer it
 
     def genera(self, label_set: str) -> list[str]:
         """The ordered genera of a label set."""
@@ -130,10 +132,32 @@ def _parse(data: dict[str, Any]) -> GeneraConfig:
         dict(data.get("merges") or {}),
         {name: tuple(members) for name, members in (data.get("groups") or {}).items()},
         float(data.get("group_cutoff", 0.10)),
+        _group_mode(data.get("group_mode", "answer")),
         {name: tuple(texts) for name, texts in (data.get("distractors") or {}).items()},
         float(data.get("gate_threshold", 0.5)),
         tuple(data.get("low_reliability") or ()),
+        _min_confidence(data.get("min_confidence") or {}),
     )
+
+
+GROUP_MODES = ("answer", "flag")
+
+
+def _min_confidence(value: Any) -> dict[str, float]:
+    if not isinstance(value, dict):
+        raise GeneraError("min_confidence must map genus names to probabilities")
+    out = {str(k): float(v) for k, v in value.items()}
+    bad = {k: v for k, v in out.items() if not 0.0 < v <= 1.0}
+    if bad:
+        raise GeneraError(f"min_confidence values must be in (0, 1], got {bad}")
+    return out
+
+
+def _group_mode(value: object) -> str:
+    mode = str(value)
+    if mode not in GROUP_MODES:
+        raise GeneraError(f"group_mode must be one of {GROUP_MODES}, got '{mode}'")
+    return mode
 
 
 @lru_cache(maxsize=8)

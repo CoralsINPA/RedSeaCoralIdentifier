@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import cv2
@@ -11,6 +12,7 @@ import numpy as np
 from coralid.masks import Rle, decode_rle, decode_segmentation
 
 BACKGROUND_VALUES = {"black": 0, "gray": 128, "white": 255}
+CONTEXT_FACTOR = 1.2  # genus plan 2026-12-16, step 3: side = 1.2 x the box's longer side
 
 
 def _background_value(background: str) -> int:
@@ -132,3 +134,80 @@ def pad_to_square(crop: np.ndarray, background: str = "black") -> np.ndarray:
     return cv2.copyMakeBorder(
         crop, top, side - h - top, left, side - w - left, cv2.BORDER_CONSTANT, value=value
     )
+
+
+# --------------------------------------------------------------------------- context squares
+
+
+@dataclass(frozen=True)
+class SquareWindow:
+    """A square in image pixels, `[x0, x0 + side) x [y0, y0 + side)`; it may leave the image."""
+
+    x0: int
+    y0: int
+    side: int
+
+    def inside(self, shape: Sequence[int]) -> tuple[int, int, int, int]:
+        """`(x1, y1, x2, y2)`: the part of the square inside an image of `shape` (may be empty)."""
+        height, width = int(shape[0]), int(shape[1])
+        x1, y1 = min(max(self.x0, 0), width), min(max(self.y0, 0), height)
+        x2 = max(min(self.x0 + self.side, width), x1)
+        y2 = max(min(self.y0 + self.side, height), y1)
+        return x1, y1, x2, y2
+
+    def padded_share(self, shape: Sequence[int]) -> float:
+        """The share of the square's pixels that lie outside the image (filled, not real)."""
+        x1, y1, x2, y2 = self.inside(shape)
+        return 1.0 - (x2 - x1) * (y2 - y1) / float(self.side * self.side)
+
+
+def context_square_window(bbox: Sequence[float], factor: float = CONTEXT_FACTOR) -> SquareWindow:
+    """The square centred on `bbox` (x, y, w, h), side `factor` x its longer side.
+
+    Side and corner are rounded half up.
+
+    Float boxes are allowed (CoralscapesV2's stored windows hold scaled boxes). The side is at
+    least 1 pixel.
+    """
+    x, y, w, h = (float(v) for v in bbox)
+    if w <= 0 or h <= 0:
+        raise ValueError(f"empty box {list(bbox)}")
+    side = max(1, int(np.floor(factor * max(w, h) + 0.5)))
+    cx, cy = x + w / 2.0, y + h / 2.0
+    return SquareWindow(
+        int(np.floor(cx - side / 2.0 + 0.5)), int(np.floor(cy - side / 2.0 + 0.5)), side
+    )
+
+
+def fill_square(
+    region: np.ndarray, window: SquareWindow, shape: Sequence[int], fill: int = 0
+) -> np.ndarray:
+    """Place `region` (the image's part of `window`, as `window.inside(shape)` gives it) into the
+    full square, with `fill` (black by default) where the square leaves the image."""
+    x1, y1, x2, y2 = window.inside(shape)
+    if region.shape[:2] != (y2 - y1, x2 - x1):
+        inside = (y2 - y1, x2 - x1)
+        raise ValueError(f"region is {region.shape[:2]}, the window's inside is {inside}")
+    channels = region.shape[2:] if region.ndim == 3 else ()
+    out = np.full((window.side, window.side, *channels), fill, dtype=region.dtype)
+    oy, ox = y1 - window.y0, x1 - window.x0
+    out[oy : oy + (y2 - y1), ox : ox + (x2 - x1)] = region
+    return out
+
+
+def context_square(
+    img: np.ndarray, bbox: Sequence[float], factor: float = CONTEXT_FACTOR, fill: int = 0
+) -> np.ndarray | None:
+    """The colony with its real surroundings: the square of `context_square_window`.
+
+    No mask is applied. Where the square leaves the photo it is filled with `fill` (black, the
+    pipeline's background value), never with mirrored or stretched pixels, so nothing is
+    invented; `SquareWindow.padded_share` says how much. The square is returned whole: encode
+    it with `OpenClipEncoder.preprocess_square`, which resizes it to the input size with no
+    centre crop. Returns None if the square does not overlap the photo.
+    """
+    window = context_square_window(bbox, factor)
+    x1, y1, x2, y2 = window.inside(img.shape)
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return fill_square(img[y1:y2, x1:x2], window, img.shape, fill)

@@ -39,6 +39,8 @@ from coralid.jobs import (
     build_manifest,
     evaluate_baseline,
     export_blind_review,
+    export_labels,
+    final_answers,
     train_probe,
 )
 from coralid.probe import ProbeError
@@ -182,6 +184,30 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--no-standardize", action="store_true", help="skip feature scaling")
     pr.add_argument("--no-zero-shot", action="store_true", help="skip the zero-shot comparison")
     pr.add_argument("--name", help="report name (default: the features stem)")
+
+    _command(
+        commands,
+        "final",
+        "write the run's final answers: one row per crop with every adopted rule applied",
+        "Apply the adopted rules to the saved baseline (Favia merged into Dipsastraea, close "
+        "calls flagged, Pavona answered only at P >= 0.95, low-reliability flag, the "
+        "gatekeeper's stored decisions) and write a new reports/final_<date>/ folder: "
+        "final_answers.csv/.parquet (a genus, not_coral or unidentifiable per crop), "
+        "genus_mix.csv (against the survey counts), per_photo_counts.csv, summary.json and a "
+        "README. Needs the baseline and the gatekeeper's score table; never overwrites.",
+    )
+
+    lab = _command(
+        commands,
+        "export-labels",
+        "write a blind labelling set for the expert round (pictures, labelling page, key)",
+        "Draw genus answers from the newest reports/final_*/ table, stratified by answered genus "
+        "and heavier on the massive look-alike genera, never Assaf's test crops; cut two "
+        "pictures per crop; write labeling/label_set_<date>/ (index.html, items.js, items.json, "
+        "img/, the private key.csv) and a zip for the labellers without the key. Never overwrites.",
+    )
+    lab.add_argument("--n", type=int, help="crops to draw (default 200)")
+    lab.add_argument("--seed", type=int, help="random seed (default 20261220)")
 
     emb = _command(
         commands,
@@ -337,6 +363,27 @@ def _train_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+def _final(args: argparse.Namespace) -> int:
+    out = final_answers(_config(args))
+    s = out.summary
+    print(
+        f"final answers: {s['crops']} crops in {s['photos']} photos | genus {s['genus_answers']}"
+        f" | not_coral {s['not_coral']} | unidentifiable {s['unidentifiable']}"
+    )
+    if "survey_distance" in s:
+        print(f"  survey distance of the genus mix: {s['survey_distance']:.3f}")
+    print(f"  folder: {out.folder}")
+    return 0
+
+
+def _export_labels(args: argparse.Namespace) -> int:
+    folder, archive = export_labels(_config(args), args.n, args.seed)
+    print(f"labelling set: {folder}")
+    print(f"  for the labellers (no key): {archive}")
+    print(f"  keep private: {folder / 'key.csv'}")
+    return 0
+
+
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "segment": _segment,
     "build-manifest": _build_manifest,
@@ -345,6 +392,8 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "evaluate": _evaluate,
     "export-review": _export_review,
     "train-probe": _train_probe,
+    "final": _final,
+    "export-labels": _export_labels,
 }
 
 

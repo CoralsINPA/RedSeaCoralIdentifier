@@ -27,7 +27,10 @@ EXTRAS = {
     "03_expert_review": "viz",
     "04_supervised_probe": "probe,viz",
     "05_millepora": "viz",
+    "06_final_answers": "viz",
+    "07_expert_labels": "viz",
     "explore/embeddings": "dino,cluster,viz",
+    "explore/genus_plan": "clip,viz",
 }
 PIPELINE = [name for name in EXTRAS if not name.startswith("explore/")]
 
@@ -114,6 +117,7 @@ def test_cells_that_can_change_data_default_to_doing_nothing():
     assert "SEGMENT_MISSING = False" in cells["01_segment_and_filter"]
     assert "RUN_EMBED = False" in cells["explore/embeddings"]
     assert "RUN_EXPORT = False" in cells["03_expert_review"]
+    assert "RUN_EXPORT = False" in cells["07_expert_labels"]
     # the on-hold blind review is gated, and the gate comes before the export itself
     gated = cells["03_expert_review"]
     assert gated.index("RUN_EXPORT = False") < gated.index("write_blind_review(")
@@ -155,6 +159,8 @@ def test_the_numbered_notebooks_are_the_pipeline_and_nothing_else():
             "03_expert_review",
             "04_supervised_probe",
             "05_millepora",
+            "06_final_answers",
+            "07_expert_labels",
         ]
     )
 

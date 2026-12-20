@@ -4,8 +4,14 @@ Both work on a saved predictions table, on CPU, and return a new table; nothing 
 
 - `merge_genera`: add a genus's probability to another's (Favia -> Dipsastraea) and recompute
   `predicted_genus, confidence, runner_up, margin`. The merged genus's column is dropped.
-- `add_group_answer`: a `group_or_genus` column. It holds the group name when the top genus is in
-  a group and leads the group's next member by less than the cut-off, else the genus.
+- `add_group_answer`: a `group_or_genus` column (the answer) and an uncertainty flag. A close call
+  is a top genus in a look-alike group that leads the group's next member by less than the
+  cut-off. With `mode="flag"` (the default in `genera.yaml` since 2026-12-14: the output must be a
+  genus) the answer stays the genus and `uncertain` / `uncertain_group` mark the close call; with
+  `mode="answer"` (the rule of 2026-12-07) the group name replaces the genus.
+- `set_aside_unsure`: a genus listed in `min_confidence` is answered only when its probability
+  reaches the listed value; below it the answer becomes "unidentifiable" (Pavona at 0.95, decided
+  2026-12-15 by the lead, docs/experiments/2026-12-15_answer_rules/).
 """
 
 from __future__ import annotations
@@ -20,7 +26,16 @@ from coralid.genera import GeneraConfig, load_genera
 from coralid.noncoral import NOT_CORAL
 from coralid.zero_shot import META_COLUMNS, predictions_table
 
-_DERIVED = ("predicted_genus", "confidence", "runner_up", "margin", "group_or_genus")
+_DERIVED = (
+    "predicted_genus",
+    "confidence",
+    "runner_up",
+    "margin",
+    "group_or_genus",
+    "uncertain",
+    "uncertain_group",
+    "low_reliability",
+)
 
 
 def genus_columns(predictions: pd.DataFrame) -> list[str]:
@@ -38,11 +53,22 @@ def merge_genera(predictions: pd.DataFrame, merges: Mapping[str, str]) -> pd.Dat
 
 
 def add_group_answer(
-    predictions: pd.DataFrame, groups: Mapping[str, Sequence[str]], cutoff: float
+    predictions: pd.DataFrame,
+    groups: Mapping[str, Sequence[str]],
+    cutoff: float,
+    mode: str = "answer",
 ) -> pd.DataFrame:
-    """A copy with `group_or_genus`: the group when its top member leads the next by < cutoff."""
+    """A copy with `group_or_genus`, `uncertain` and `uncertain_group`.
+
+    A close call: the top genus is in a group and leads the group's next member by < cutoff.
+    `uncertain` is True there and `uncertain_group` holds the group's name (else None). The answer
+    `group_or_genus` is the genus with `mode="flag"`, the group name with `mode="answer"`.
+    """
+    if mode not in ("answer", "flag"):
+        raise ValueError(f"mode must be 'answer' or 'flag', got '{mode}'")
     out = predictions.copy()
     answer = out["predicted_genus"].astype(object).copy()
+    flagged = pd.Series([None] * len(out), index=out.index, dtype=object)
     for name, members in groups.items():
         cols = [g for g in members if g in out.columns]
         if len(cols) < 2:
@@ -50,8 +76,12 @@ def add_group_answer(
         ranked = np.sort(out[cols].to_numpy(), axis=1)
         lead = ranked[:, -1] - ranked[:, -2]
         hit = out["predicted_genus"].isin(cols).to_numpy() & (lead < cutoff)
-        answer[hit] = name
+        flagged[hit] = name
+        if mode == "answer":
+            answer[hit] = name
     out["group_or_genus"] = answer
+    out["uncertain"] = flagged.notna().to_numpy()
+    out["uncertain_group"] = flagged.to_numpy()
     return out
 
 
@@ -115,8 +145,29 @@ def fixed_and_broken(
 def finalize(predictions: pd.DataFrame, genera: GeneraConfig | None = None) -> pd.DataFrame:
     """The merges and groups of `genera.yaml` applied to a predictions table."""
     g = genera or load_genera()
-    out = add_group_answer(merge_genera(predictions, g.merges), g.groups, g.group_cutoff)
+    merged = merge_genera(predictions, g.merges)
+    out = add_group_answer(merged, g.groups, g.group_cutoff, g.group_mode)
+    out = set_aside_unsure(out, g.min_confidence)
     return mark_low_reliability(out, g.low_reliability)
+
+
+def set_aside_unsure(
+    predictions: pd.DataFrame, min_confidence: Mapping[str, float]
+) -> pd.DataFrame:
+    """A copy where an answer naming a genus of `min_confidence` whose probability is below the
+    listed value becomes "unidentifiable" (set aside, like a blurred crop). Other rows unchanged."""
+    out = predictions.copy()
+    if not min_confidence:
+        return out
+    if "group_or_genus" not in out.columns:
+        out["group_or_genus"] = out["predicted_genus"]
+    out["group_or_genus"] = out["group_or_genus"].astype(object)
+    for genus, least in min_confidence.items():
+        if genus not in out.columns:
+            continue
+        unsure = (out["group_or_genus"] == genus) & (out[genus] < least)
+        out.loc[unsure, "group_or_genus"] = UNIDENTIFIABLE
+    return out
 
 
 def mark_low_reliability(predictions: pd.DataFrame, low: Sequence[str]) -> pd.DataFrame:

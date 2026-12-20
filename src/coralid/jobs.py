@@ -27,6 +27,7 @@ from coralid.baseline import baseline_paths, load_baseline
 from coralid.batch import ResumableRun
 from coralid.config import Config, meta_path
 from coralid.evaluation import load_expert_set, load_legacy_predictions
+from coralid.final import FinalOutput
 from coralid.genus_audit import BlindReview, build_blind_review
 from coralid.manifest import geometric_manifest, image_manifest, read_manifest, write_manifest
 from coralid.masks import AnnotationStore
@@ -255,3 +256,113 @@ def train_probe(
     )
     folder = write_probe_report(report, cfg.reports_dir, name or p.features, date)
     return report, data, folder
+
+
+def final_answers(cfg: Config, date: str | None = None) -> FinalOutput:
+    """The run's final answers into a new `<reports>/final_<date>/` (never over a file).
+
+    Reads the baseline predictions and the gatekeeper's score table; applies every adopted rule
+    (`coralid.final`); writes the per-crop table, the genus mix against the survey counts, the
+    per-photo counts, a summary and a README. Raises FileNotFoundError if the gatekeeper's table
+    is missing.
+    """
+    from coralid import __version__
+    from coralid.config import git_commit
+    from coralid.final import final_summary, final_table, genus_mix, write_final
+    from coralid.gatekeeper import USABLE_TABLE, full_usable_table
+    from coralid.genera import load_genera
+    from coralid.reports import new_report_folder
+
+    g = load_genera()
+    scores = full_usable_table(cfg)
+    if scores is None:
+        raise FileNotFoundError(
+            f"no gatekeeper score table at <reports>/{USABLE_TABLE}; it is made in Colab by "
+            "docs/experiments/2026-12-14_usable_classifier/train_usable.py"
+        )
+    baseline = load_baseline(cfg)
+    table = final_table(baseline.predictions, scores, g)
+    gt = cfg.ground_truth_path if Path(cfg.ground_truth_path).exists() else None
+    mix = genus_mix(table, gt, cfg.zero_shot.label_set, g.merges)
+    summary = final_summary(table, mix)
+    provenance = {
+        "coralid": __version__,
+        "commit": (git_commit() or "?")[:12],
+        "run": cfg.run_name,
+        "predictions": baseline.paths.predictions.name,
+        "gatekeeper_scores": USABLE_TABLE,
+        "survey_counts": Path(cfg.ground_truth_path).name if gt else None,
+    }
+    folder = new_report_folder(cfg.reports_dir, "final", date=date)
+    return write_final(folder, table, mix, summary, provenance)
+
+
+def export_labels(
+    cfg: Config,
+    n: int | None = None,
+    seed: int | None = None,
+    final_folder: str | os.PathLike[str] | None = None,
+    date: str | None = None,
+) -> tuple[Path, Path]:
+    """A blind labelling set for the expert round into a new `<run>/labeling/label_set_<date>/`.
+
+    Draws `n` genus answers (default 200) from the newest `<reports>/final_*/final_answers.parquet`
+    (or `final_folder`), stratified by answered genus and heavier on the massive look-alikes
+    (`coralid.label_set`), never Assaf's test crops; cuts two pictures per crop from the photo;
+    writes the labelling page, the items and the private key; and a zip for the labellers
+    without the key. Returns `(folder, zip)`.
+    """
+    from coralid.genera import load_genera
+    from coralid.images import load_in_mask_frame
+    from coralid.label_set import (
+        N_DEFAULT,
+        SEED,
+        crop_pictures,
+        draw_label_set,
+        export_label_set,
+        zip_without_key,
+    )
+    from coralid.masks import json_name_for, load_mask_json
+    from coralid.reports import new_report_folder
+
+    if final_folder is None:
+        found = sorted(cfg.reports_dir.glob("final_*/final_answers.parquet"))
+        if not found:
+            raise FileNotFoundError("no final answers yet: run `python -m coralid final` first")
+        final_path = found[-1]
+    else:
+        final_path = Path(final_folder) / "final_answers.parquet"
+    final = pd.read_parquet(final_path)
+    expert_csv = cfg.run_dir / EXPERT_CSV
+    exclude: set[str] = set()
+    if expert_csv.exists():
+        expert = load_expert_set(expert_csv, cfg.zero_shot.label_set)
+        exclude = set(expert["image_name"].astype(str) + "#" + expert["coral_id"].astype(str))
+    items = draw_label_set(final, n or N_DEFAULT, SEED if seed is None else seed, exclude)
+    pictures: dict[str, tuple[bytes, bytes]] = {}
+    for name, rows in items.groupby("image_name"):
+        mask_file = load_mask_json(cfg.json_dir / json_name_for(str(name)))
+        image = load_in_mask_frame(cfg.images_dir / str(name), *mask_file.frame)
+        by_id = mask_file.by_id()
+        for _, row in rows.iterrows():
+            ann = by_id[int(row["coral_id"])]
+            pictures[row["item"]] = crop_pictures(image, ann["bbox"], ann["segmentation"])
+    g = load_genera()
+    genera = [x for x in g.genera(cfg.zero_shot.label_set) if x not in g.merges]
+    labeling_dir = cfg.run_dir / "labeling"
+    labeling_dir.mkdir(parents=True, exist_ok=True)
+    folder = new_report_folder(labeling_dir, "label_set", date=date)
+    export_label_set(items, pictures, folder, genera)
+    (folder / "source.json").write_text(
+        json.dumps(
+            {
+                "final_answers": str(final_path),
+                "n": len(items),
+                "seed": SEED if seed is None else seed,
+                "excluded_expert_crops": len(exclude),
+            },
+            indent=1,
+        )
+    )
+    archive = zip_without_key(folder, labeling_dir / f"{folder.name}_for_labellers.zip")
+    return folder, archive
