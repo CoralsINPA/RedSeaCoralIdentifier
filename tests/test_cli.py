@@ -25,6 +25,7 @@ COMMAND_NAMES = [
     "train-probe",
     "explore-embed",
     "final",
+    "export-labels",
 ]
 
 

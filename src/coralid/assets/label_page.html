@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coral genus labelling</title>
+<style>
+/* One crop at a time: two large pictures, one tap for the genus. Nothing from any model is shown.
+   Reads items.js beside this page (window.LABEL_SET), so it also works opened from a folder. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0f181a);--card:light-dark(#fffdf9,#172326);--ink:light-dark(#16262a,#e6eeed);
+--mute:light-dark(#5a6a6d,#93a5a7);--line:light-dark(#dcd3c4,#2a3b3e);--teal:#137576;--on:#0d5c5d;--warn:#b3471d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:42px;border-radius:9px;border:1px solid var(--line);background:var(--card);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--teal)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+header{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1280px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:19px;margin:0 12px 0 0}
+.meter{flex:1 1 180px;height:9px;background:var(--line);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--teal)}
+.count{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+main{max-width:1280px;margin:auto;padding:14px 16px 80px}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.who input{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;width:min(280px,100%)}
+.pics{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+@media (max-width:760px){.pics{grid-template-columns:1fr}}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+figure img{display:block;width:100%;height:auto;max-height:62vh;object-fit:contain;border-radius:8px;background:#000;cursor:zoom-in}
+figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:14px 0 8px;flex-wrap:wrap}
+.head b{font-size:18px}.key{color:var(--mute);font-size:13px;font-family:ui-monospace,Menlo,monospace}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.choices button{text-align:left;font-style:italic}
+.choices button.x{font-style:normal}
+.choices button[aria-pressed=true]{background:var(--on);color:#fff;border-color:var(--on)}
+.sep{grid-column:1/-1;height:1px;background:var(--line);margin:4px 0}
+textarea{width:100%;margin-top:10px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;min-height:44px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.nav .grow{flex:1}
+.status{font-size:13px;color:var(--mute)}
+.done-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px}
+.done-list button{min-height:30px;min-width:44px;padding:2px 6px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.done-list button.ok{background:light-dark(#d9ecea,#173f40)}
+.done-list button.cur{outline:2px solid var(--warn)}
+.help{font-size:14px;color:var(--mute);max-width:80ch}
+dialog{border:none;border-radius:12px;padding:0;max-width:96vw;max-height:96vh;background:#000}
+dialog img{display:block;max-width:96vw;max-height:92vh}
+dialog::backdrop{background:rgb(0 0 0/.8)}
+</style>
+<script src="items.js"></script>
+</head>
+<body>
+<header><div class="bar">
+  <h1 id="title">Coral genus labelling</h1>
+  <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+  <span class="count" id="count">0 / 0</span>
+  <button id="download" type="button">Download answers (CSV)</button>
+</div></header>
+<main>
+  <p class="help">For each coral, choose its genus from the two pictures: the colony with its surroundings (its outline in yellow) and a close view. Nothing the computer thinks is shown. If you cannot name it, choose <b>Can't tell</b>; if it is not living hard coral, say so. Answers are kept in this browser as you go; when you finish (or stop), press <b>Download answers</b> and send the file back. Keys: <kbd>←</kbd>/<kbd>→</kbd> previous/next, click a picture to enlarge it.</p>
+  <div class="who"><label for="labeller">Your name</label><input id="labeller" autocomplete="name" placeholder="e.g. Assaf"></div>
+  <div class="pics">
+    <figure><img id="wide" alt="The coral with its surroundings, outlined in yellow"><figcaption>With surroundings (outline in yellow)</figcaption></figure>
+    <figure><img id="close" alt="Close view of the coral"><figcaption>Close view</figcaption></figure>
+  </div>
+  <div class="head"><b id="pos">Coral 1</b><span class="key" id="key"></span></div>
+  <div class="choices" id="choices" role="group" aria-label="Genus"></div>
+  <label for="note" class="status">Note (optional; required for "another genus")</label>
+  <textarea id="note" rows="1"></textarea>
+  <div class="nav">
+    <button id="prev" type="button">← Previous</button>
+    <button id="next" type="button">Next →</button>
+    <button id="nextOpen" type="button">Next unanswered</button>
+    <span class="grow"></span><span class="status" id="saved"></span>
+  </div>
+  <div class="done-list" id="list" aria-label="All corals"></div>
+</main>
+<dialog id="zoom"><img id="zoomImg" alt=""></dialog>
+<script>
+(function(){
+  const S = window.LABEL_SET;
+  if (!S || !S.items) { document.querySelector("main").innerHTML = "<p>items.js is missing next to this page.</p>"; return; }
+  const store = "coral-labels:" + (S.title || "set") + ":" + S.items.length;
+  let state = {labeller:"", answers:{}};
+  try { state = Object.assign(state, JSON.parse(localStorage.getItem(store) || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem(store, JSON.stringify(state)); $("saved").textContent = "Saved in this browser"; } catch (e) { $("saved").textContent = "Not saved: download your answers before closing"; } };
+  const $ = id => document.getElementById(id);
+  document.title = $("title").textContent = S.title || "Coral genus labelling";
+  $("labeller").value = state.labeller || "";
+  $("labeller").addEventListener("input", e => { state.labeller = e.target.value.trim(); save(); });
+  const choices = [...S.genera.map(g => ({v:g, t:g, x:false})), {sep:true}, ...Object.entries(S.extra).map(([v,t]) => ({v, t, x:true}))];
+  let i = 0;
+  function answered(){ return S.items.filter(it => state.answers[it.key] && state.answers[it.key].label).length; }
+  function render(){
+    const it = S.items[i], a = state.answers[it.key] || {};
+    $("wide").src = "img/" + it.item + "_w.jpg"; $("close").src = "img/" + it.item + "_c.jpg";
+    $("pos").textContent = "Coral " + (i + 1) + " of " + S.items.length;
+    $("key").textContent = it.item;
+    const box = $("choices"); box.innerHTML = "";
+    for (const c of choices) {
+      if (c.sep) { const d = document.createElement("div"); d.className = "sep"; box.append(d); continue; }
+      const b = document.createElement("button"); b.type = "button"; b.textContent = c.t; if (c.x) b.className = "x";
+      b.setAttribute("aria-pressed", String(a.label === c.v));
+      b.onclick = () => { state.answers[it.key] = {label:c.v, note:$("note").value, item:it.item, at:new Date().toISOString()}; save(); if (c.v === "other_genus" && !$("note").value.trim()) { render(); $("note").focus(); return; } go(1, true); };
+      box.append(b);
+    }
+    $("note").value = a.note || "";
+    const n = answered(); $("count").textContent = n + " / " + S.items.length; $("meter").style.width = (100 * n / S.items.length) + "%";
+    const list = $("list"); list.innerHTML = "";
+    S.items.forEach((x, j) => { const b = document.createElement("button"); b.type = "button"; b.textContent = j + 1;
+      if (state.answers[x.key] && state.answers[x.key].label) b.classList.add("ok"); if (j === i) b.classList.add("cur");
+      b.onclick = () => { i = j; render(); }; list.append(b); });
+  }
+  function go(d, openOnly){
+    if (openOnly) { for (let k = 1; k <= S.items.length; k++) { const j = (i + d * k + S.items.length) % S.items.length; const a = state.answers[S.items[j].key]; if (!a || !a.label) { i = j; render(); return; } } }
+    i = Math.min(S.items.length - 1, Math.max(0, i + d)); render();
+  }
+  $("note").addEventListener("input", e => { const it = S.items[i]; const a = state.answers[it.key] || {item:it.item}; a.note = e.target.value; state.answers[it.key] = a; save(); });
+  $("prev").onclick = () => go(-1); $("next").onclick = () => go(1); $("nextOpen").onclick = () => go(1, true);
+  document.addEventListener("keydown", e => { if (e.target.matches("input,textarea")) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+  for (const id of ["wide","close"]) $(id).onclick = () => { $("zoomImg").src = $(id).src; $("zoom").showModal(); };
+  $("zoom").onclick = () => $("zoom").close();
+  $("download").onclick = () => {
+    const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const rows = [["item","key","label","note","labeller","answered_at"].join(",")];
+    for (const it of S.items) { const a = state.answers[it.key] || {}; rows.push([it.item, it.key, a.label || "", a.note || "", state.labeller || "", a.at || ""].map(q).join(",")); }
+    const blob = new Blob([rows.join("\n") + "\n"], {type:"text/csv"});
+    const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
+    link.download = "labels_" + (state.labeller || "anonymous").replace(/[^A-Za-z0-9_-]+/g, "_") + ".csv"; link.click();
+  };
+  render();
+})();
+</script>
+</body>
+</html>
