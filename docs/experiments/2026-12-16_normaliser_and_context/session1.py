@@ -48,7 +48,7 @@ OUR_STATS = np.array([[134.7, 133.9, 110.6], [55.5, 52.1, 48.2]], np.float32)
 g = load_genera()
 zs, crops = cfg.zero_shot, cfg.crops
 HARD20 = g.genera(zs.label_set)
-store_dir = Path(globals().get("V2_STORE") or Path(cfg.paths.data_root) / "external_data" / "coralscapes_v2")
+store_dir = Path(globals().get("V2_STORE") or cfg.data_root / "external_data" / "coralscapes_v2")
 v2_dir = cfg.reports_dir / "bioclip_on_coralscapes_2026-12-15"
 parts_dir = cfg.reports_dir / "genus_session1_parts"
 parts_dir.mkdir(parents=True, exist_ok=True)

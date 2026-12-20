@@ -150,7 +150,8 @@ def main(steps):
             run(HERE.parent / "2026-12-16_fragments" / "s1_fragments.py", env)
             assert sorted(cfg.reports_dir.glob("fragments_*/summary.json"))
         if "session1" in steps:
-            run(SESSION / "session1.py", {**env, "V2_STORE": store, "N_PARITY": 10})
+            assert store == cfg.data_root / "external_data" / "coralscapes_v2", store
+            run(SESSION / "session1.py", {**env, "N_PARITY": 10})  # the store found as in Colab
             parts = sorted((cfg.reports_dir / "genus_session1_parts").iterdir())
             run(SESSION / "session1.py", {**env, "V2_STORE": store, "N_PARITY": 10})  # resumes
             assert sorted((cfg.reports_dir / "genus_session1_parts").iterdir()) == parts
