@@ -39,6 +39,7 @@ from coralid.jobs import (
     build_manifest,
     evaluate_baseline,
     export_blind_review,
+    final_answers,
     train_probe,
 )
 from coralid.probe import ProbeError
@@ -182,6 +183,18 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--no-standardize", action="store_true", help="skip feature scaling")
     pr.add_argument("--no-zero-shot", action="store_true", help="skip the zero-shot comparison")
     pr.add_argument("--name", help="report name (default: the features stem)")
+
+    _command(
+        commands,
+        "final",
+        "write the run's final answers: one row per crop with every adopted rule applied",
+        "Apply the adopted rules to the saved baseline (Favia merged into Dipsastraea, close "
+        "calls flagged, Pavona answered only at P >= 0.95, low-reliability flag, the "
+        "gatekeeper's stored decisions) and write a new reports/final_<date>/ folder: "
+        "final_answers.csv/.parquet (a genus, not_coral or unidentifiable per crop), "
+        "genus_mix.csv (against the survey counts), per_photo_counts.csv, summary.json and a "
+        "README. Needs the baseline and the gatekeeper's score table; never overwrites.",
+    )
 
     emb = _command(
         commands,
@@ -337,6 +350,19 @@ def _train_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+def _final(args: argparse.Namespace) -> int:
+    out = final_answers(_config(args))
+    s = out.summary
+    print(
+        f"final answers: {s['crops']} crops in {s['photos']} photos | genus {s['genus_answers']}"
+        f" | not_coral {s['not_coral']} | unidentifiable {s['unidentifiable']}"
+    )
+    if "survey_distance" in s:
+        print(f"  survey distance of the genus mix: {s['survey_distance']:.3f}")
+    print(f"  folder: {out.folder}")
+    return 0
+
+
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "segment": _segment,
     "build-manifest": _build_manifest,
@@ -345,6 +371,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "evaluate": _evaluate,
     "export-review": _export_review,
     "train-probe": _train_probe,
+    "final": _final,
 }
 
 

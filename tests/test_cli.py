@@ -24,6 +24,7 @@ COMMAND_NAMES = [
     "export-review",
     "train-probe",
     "explore-embed",
+    "final",
 ]
 
 

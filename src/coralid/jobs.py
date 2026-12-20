@@ -27,6 +27,7 @@ from coralid.baseline import baseline_paths, load_baseline
 from coralid.batch import ResumableRun
 from coralid.config import Config, meta_path
 from coralid.evaluation import load_expert_set, load_legacy_predictions
+from coralid.final import FinalOutput
 from coralid.genus_audit import BlindReview, build_blind_review
 from coralid.manifest import geometric_manifest, image_manifest, read_manifest, write_manifest
 from coralid.masks import AnnotationStore
@@ -255,3 +256,42 @@ def train_probe(
     )
     folder = write_probe_report(report, cfg.reports_dir, name or p.features, date)
     return report, data, folder
+
+
+def final_answers(cfg: Config, date: str | None = None) -> FinalOutput:
+    """The run's final answers into a new `<reports>/final_<date>/` (never over a file).
+
+    Reads the baseline predictions and the gatekeeper's score table; applies every adopted rule
+    (`coralid.final`); writes the per-crop table, the genus mix against the survey counts, the
+    per-photo counts, a summary and a README. Raises FileNotFoundError if the gatekeeper's table
+    is missing.
+    """
+    from coralid import __version__
+    from coralid.config import git_commit
+    from coralid.final import final_summary, final_table, genus_mix, write_final
+    from coralid.gatekeeper import USABLE_TABLE, full_usable_table
+    from coralid.genera import load_genera
+    from coralid.reports import new_report_folder
+
+    g = load_genera()
+    scores = full_usable_table(cfg)
+    if scores is None:
+        raise FileNotFoundError(
+            f"no gatekeeper score table at <reports>/{USABLE_TABLE}; it is made in Colab by "
+            "docs/experiments/2026-12-14_usable_classifier/train_usable.py"
+        )
+    baseline = load_baseline(cfg)
+    table = final_table(baseline.predictions, scores, g)
+    gt = cfg.ground_truth_path if Path(cfg.ground_truth_path).exists() else None
+    mix = genus_mix(table, gt, cfg.zero_shot.label_set, g.merges)
+    summary = final_summary(table, mix)
+    provenance = {
+        "coralid": __version__,
+        "commit": (git_commit() or "?")[:12],
+        "run": cfg.run_name,
+        "predictions": baseline.paths.predictions.name,
+        "gatekeeper_scores": USABLE_TABLE,
+        "survey_counts": Path(cfg.ground_truth_path).name if gt else None,
+    }
+    folder = new_report_folder(cfg.reports_dir, "final", date=date)
+    return write_final(folder, table, mix, summary, provenance)

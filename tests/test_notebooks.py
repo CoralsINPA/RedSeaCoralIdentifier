@@ -27,6 +27,7 @@ EXTRAS = {
     "03_expert_review": "viz",
     "04_supervised_probe": "probe,viz",
     "05_millepora": "viz",
+    "06_final_answers": "viz",
     "explore/embeddings": "dino,cluster,viz",
     "explore/genus_plan": "clip,viz",
 }
@@ -156,6 +157,7 @@ def test_the_numbered_notebooks_are_the_pipeline_and_nothing_else():
             "03_expert_review",
             "04_supervised_probe",
             "05_millepora",
+            "06_final_answers",
         ]
     )
 
