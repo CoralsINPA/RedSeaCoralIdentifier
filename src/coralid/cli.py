@@ -208,6 +208,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     lab.add_argument("--n", type=int, help="crops to draw (default 200)")
     lab.add_argument("--seed", type=int, help="random seed (default 20261220)")
+    lab.add_argument(
+        "--extend",
+        help="an earlier set under labeling/ (e.g. label_set_2026-12-20): keep its crops and item "
+        "numbers, draw only the rest",
+    )
 
     emb = _command(
         commands,
@@ -377,7 +382,7 @@ def _final(args: argparse.Namespace) -> int:
 
 
 def _export_labels(args: argparse.Namespace) -> int:
-    folder, archive = export_labels(_config(args), args.n, args.seed)
+    folder, archive = export_labels(_config(args), args.n, args.seed, extend=args.extend)
     print(f"labelling set: {folder}")
     print(f"  for the labellers (no key): {archive}")
     print(f"  keep private: {folder / 'key.csv'}")

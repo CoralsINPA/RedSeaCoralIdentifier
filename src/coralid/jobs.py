@@ -303,6 +303,7 @@ def export_labels(
     seed: int | None = None,
     final_folder: str | os.PathLike[str] | None = None,
     date: str | None = None,
+    extend: str | os.PathLike[str] | None = None,
 ) -> tuple[Path, Path]:
     """A blind labelling set for the expert round into a new `<run>/labeling/label_set_<date>/`.
 
@@ -311,6 +312,10 @@ def export_labels(
     (`coralid.label_set`), never Assaf's test crops; cuts two pictures per crop from the photo;
     writes the labelling page, the items and the private key; and a zip for the labellers
     without the key. Returns `(folder, zip)`.
+
+    `extend` (a set's folder, or its name under `<run>/labeling/`) keeps that set's crops first
+    and under the same item numbers and draws only the rest, so labels made on it stay valid. The
+    earlier folder is only read.
     """
     from coralid.genera import load_genera
     from coralid.images import load_in_mask_frame
@@ -338,7 +343,13 @@ def export_labels(
     if expert_csv.exists():
         expert = load_expert_set(expert_csv, cfg.zero_shot.label_set)
         exclude = set(expert["image_name"].astype(str) + "#" + expert["coral_id"].astype(str))
-    items = draw_label_set(final, n or N_DEFAULT, SEED if seed is None else seed, exclude)
+    labeling_dir = cfg.run_dir / "labeling"
+    previous = None
+    if extend is not None:
+        earlier = labeling_dir / extend  # an absolute path stays as it is
+        previous = pd.read_csv(earlier / "key.csv")
+    seed = SEED if seed is None else seed
+    items = draw_label_set(final, n or N_DEFAULT, seed, exclude, previous=previous)
     pictures: dict[str, tuple[bytes, bytes]] = {}
     for name, rows in items.groupby("image_name"):
         mask_file = load_mask_json(cfg.json_dir / json_name_for(str(name)))
@@ -349,7 +360,6 @@ def export_labels(
             pictures[row["item"]] = crop_pictures(image, ann["bbox"], ann["segmentation"])
     g = load_genera()
     genera = [x for x in g.genera(cfg.zero_shot.label_set) if x not in g.merges]
-    labeling_dir = cfg.run_dir / "labeling"
     labeling_dir.mkdir(parents=True, exist_ok=True)
     folder = new_report_folder(labeling_dir, "label_set", date=date)
     export_label_set(items, pictures, folder, genera)
@@ -358,8 +368,10 @@ def export_labels(
             {
                 "final_answers": str(final_path),
                 "n": len(items),
-                "seed": SEED if seed is None else seed,
+                "seed": seed,
                 "excluded_expert_crops": len(exclude),
+                "extends": None if extend is None else Path(extend).name,
+                "crops_from_the_earlier_set": 0 if previous is None else len(previous),
             },
             indent=1,
         )
