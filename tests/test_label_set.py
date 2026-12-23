@@ -47,6 +47,41 @@ def test_quotas_favour_the_massive_lookalikes_and_shrink_to_n():
     assert sum(small.values()) <= 20 and min(small.values()) >= 1
 
 
+def test_quotas_grow_with_the_set():
+    q = quotas(GENERA, n=500)
+    assert q["Dipsastraea"] == 50 and q["Porites"] == 15
+
+
+def test_extending_a_set_keeps_its_crops_and_numbers_and_tops_up_each_stratum():
+    counts = {"Dipsastraea": 300, "Favites": 25, "Porites": 200, "Acropora": 100, "Pavona": 100}
+    final = _final(counts)
+    exclude = {f"{final.loc[i, 'image_name']}#{i}" for i in range(5)}
+    first = draw_label_set(final, n=60, seed=1, exclude_keys=exclude)
+    more = draw_label_set(final, n=500, seed=1, exclude_keys=exclude, previous=first)
+    assert len(more) == 500 and more["key"].is_unique and not set(more["key"]) & exclude
+    assert more["item"].tolist() == [f"c{i:03d}" for i in range(1, 501)]
+    assert more["key"].tolist()[:60] == first["key"].tolist()
+    assert more["answer"].tolist()[:60] == first["answer"].tolist()
+    by = more.groupby("stratum").size()
+    assert by["Dipsastraea"] == 50 and by["Favites"] == 25  # all that there are
+    assert by["Porites"] == 15 and by["Pavona"] == 15
+    p = more.groupby("stratum")["inclusion_probability"].agg(["min", "max"])
+    assert (p["min"] == p["max"]).all()  # one probability per stratum, old and new crops alike
+    assert p.loc["Dipsastraea", "min"] == pytest.approx(50 / 295)
+    again = draw_label_set(final, n=500, seed=1, exclude_keys=exclude, previous=first)
+    assert again["key"].tolist() == more["key"].tolist()
+
+
+def test_extending_refuses_a_set_it_cannot_keep():
+    final = _final({"Dipsastraea": 50, "Porites": 40})
+    first = draw_label_set(final, n=20, seed=1)
+    with pytest.raises(ValueError, match="already has 20"):
+        draw_label_set(final, n=20, seed=1, previous=first)
+    with pytest.raises(ValueError, match="no genus answer"):
+        gone = {first["key"].iloc[0]}
+        draw_label_set(final, n=40, seed=1, exclude_keys=gone, previous=first)
+
+
 def test_draw_is_stratified_excludes_test_crops_and_records_probabilities():
     final = _final({"Dipsastraea": 50, "Favites": 8, "Porites": 40, "Acropora": 30})
     exclude = {f"{final.loc[i, 'image_name']}#{i}" for i in range(5)}  # five Dipsastraea crops
@@ -151,3 +186,11 @@ def test_export_labels_job_on_a_synthetic_run(tmp_path):
     assert folder.name == "label_set_2026-12-20" and archive.exists()
     assert len(json.loads((folder / "items.json").read_text())["items"]) == 4
     assert len(list((folder / "img").iterdir())) == 8
+    before = (folder / "key.csv").read_bytes()
+    bigger, _ = export_labels(cfg, n=6, date="2026-12-23", extend=folder.name)
+    old = pd.read_csv(folder / "key.csv")
+    new = pd.read_csv(bigger / "key.csv")
+    assert len(new) == 6 and new["key"].tolist()[:4] == old["key"].tolist()
+    assert (bigger / "img/c001_w.jpg").read_bytes() == (folder / "img/c001_w.jpg").read_bytes()
+    assert json.loads((bigger / "source.json").read_text())["extends"] == "label_set_2026-12-20"
+    assert (folder / "key.csv").read_bytes() == before  # the earlier set is only read

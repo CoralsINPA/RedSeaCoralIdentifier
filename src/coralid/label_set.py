@@ -8,7 +8,8 @@ stored BioCLIP features (`coralid.probe`). This module prepares that round:
 - `draw_label_set`: a stratified random draw of genus answers from a final table
   (`coralid.final`), heavier on the massive look-alike genera, never touching Assaf's test
   crops (they stay the untouched test set). Each crop's inclusion probability is recorded, so
-  later estimates can be weighted.
+  later estimates can be weighted. A set can extend an earlier one (`previous`): the earlier
+  crops keep their item numbers and come first, so labels already made stay valid.
 - `export_label_set`: for each crop two JPEGs (the colony with its surroundings and its outline;
   a close view of its box), `items.json` and `items.js` with keys and file names only (no model
   answer: the labelling is blind), the labelling page `index.html` (it reads `items.js`, so it
@@ -54,8 +55,11 @@ def quotas(
     other_quota: int = OTHER_QUOTA,
 ) -> dict[str, int]:
     """Crops to draw per answered genus: `massive_quota` for the massive look-alikes,
-    `other_quota` for the rest, scaled down proportionally if the total exceeds `n`."""
-    q = {g: (massive_quota if g in massive else other_quota) for g in genera}
+    `other_quota` for the rest. The quotas are those of a set of `N_DEFAULT`; a larger set scales
+    them up in proportion (500 crops: 50 and 15), and they are scaled down if the total exceeds
+    `n`."""
+    grow = max(1.0, n / N_DEFAULT)
+    q = {g: round((massive_quota if g in massive else other_quota) * grow) for g in genera}
     total = sum(q.values())
     if total > n:
         q = {g: max(1, int(v * n / total)) for g, v in q.items()}
@@ -68,6 +72,7 @@ def draw_label_set(
     seed: int = SEED,
     exclude_keys: Iterable[str] = (),
     quota: Mapping[str, int] | None = None,
+    previous: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """A stratified random draw of genus answers from a final table (`coralid.final`).
 
@@ -76,30 +81,60 @@ def draw_label_set(
     remaining genus answers ("fill" stratum). `exclude_keys` (`image_name#coral_id`, e.g.
     Assaf's test crops) are never drawn. Returns one row per crop, shuffled, with `key`,
     `stratum` and `inclusion_probability`.
+
+    `previous` (the `key.csv` of an earlier set: `item`, `key`, `stratum`) is extended to `n`:
+    its crops come first, in their order and under their item numbers, and only what is missing
+    from each stratum is drawn, at random from the crops not drawn before. Both draws are random
+    within a stratum, so the inclusion probabilities are those of the whole set.
     """
     rows = final[final["answer_kind"] == "genus"].copy()
     rows["key"] = rows["image_name"].astype(str) + "#" + rows["coral_id"].astype(int).astype(str)
     rows = rows[~rows["key"].isin(set(exclude_keys))]
     q = dict(quota) if quota is not None else quotas(sorted(rows["answer"].unique()), n)
-    rng = np.random.default_rng(seed)
-    picked = []
+    if previous is None:
+        rng, old = np.random.default_rng(seed), pd.DataFrame(columns=["item", "key", "stratum"])
+    else:
+        rng, old = np.random.default_rng([seed, len(previous)]), _check_previous(previous, rows, n)
+    before = old["stratum"].value_counts()
+    fresh = rows[~rows["key"].isin(set(old["key"]))]
+    picked, probability = [], {}
     for genus, k in sorted(q.items()):
-        pool = rows[rows["answer"] == genus]
-        take = pool.iloc[rng.permutation(len(pool))[: min(k, len(pool))]]
-        picked.append(
-            take.assign(stratum=genus, inclusion_probability=len(take) / max(len(pool), 1))
-        )
+        pool, had = fresh[fresh["answer"] == genus], int(before.get(genus, 0))
+        take = pool.iloc[rng.permutation(len(pool))[: min(max(k - had, 0), len(pool))]]
+        picked.append(take.assign(stratum=genus))
+        probability[genus] = (had + len(take)) / max(int((rows["answer"] == genus).sum()), 1)
     drawn = pd.concat(picked) if picked else rows.iloc[:0].assign(stratum=None)
-    rest = rows[~rows["key"].isin(set(drawn["key"]))]
-    extra = max(0, n - len(drawn))
+    rest = fresh[~fresh["key"].isin(set(drawn["key"]))]
+    extra = max(0, n - len(old) - len(drawn))
     if extra and len(rest):
         take = rest.iloc[rng.permutation(len(rest))[: min(extra, len(rest))]]
-        drawn = pd.concat(
-            [drawn, take.assign(stratum="fill", inclusion_probability=len(take) / len(rest))]
-        )
-    drawn = drawn.iloc[rng.permutation(len(drawn))].reset_index(drop=True)
+        drawn = pd.concat([drawn, take.assign(stratum="fill")])
+    had = int(before.get("fill", 0))
+    filled = had + int((drawn["stratum"] == "fill").sum())
+    probability["fill"] = filled / max(had + len(rest), 1)
+    drawn = drawn.iloc[rng.permutation(len(drawn))]
+    if len(old):
+        kept = rows.set_index("key", drop=False).loc[old["key"]]
+        drawn = pd.concat([kept.assign(stratum=old["stratum"].to_numpy()), drawn])
+    drawn = drawn.reset_index(drop=True)
+    drawn["inclusion_probability"] = drawn["stratum"].map(probability).astype(float)
     drawn.insert(0, "item", [f"c{i + 1:03d}" for i in range(len(drawn))])
     return drawn
+
+
+def _check_previous(previous: pd.DataFrame, rows: pd.DataFrame, n: int) -> pd.DataFrame:
+    """The earlier set in item order, or an error if this table cannot extend it."""
+    old = previous.sort_values("item").reset_index(drop=True)
+    if old["item"].tolist() != [f"c{i + 1:03d}" for i in range(len(old))]:
+        raise ValueError("the earlier set's items are not numbered c001, c002, ...")
+    if len(old) >= n:
+        raise ValueError(f"the earlier set already has {len(old)} crops; ask for more than that")
+    lost = sorted(set(old["key"]) - set(rows["key"]))
+    if lost:
+        raise ValueError(
+            f"{len(lost)} crop(s) of the earlier set have no genus answer here, e.g. {lost[:3]}"
+        )
+    return old
 
 
 def _jpeg(image: np.ndarray, side: int = IMAGE_SIDE) -> bytes:
