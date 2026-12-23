@@ -4,7 +4,7 @@ What to do next, in order of expected value. The reasoning behind the order is i
 [`project_record.md`](project_record.md): the zero-shot model is close to its limit on our
 photos, so the main lever left is labelled examples from our own reef.
 
-## 1. An expert labelling round: about 200 blind labels (recommended first)
+## 1. An expert labelling round: 500 blind labels (recommended first)
 
 **Why:** every attempt to improve genus names without labels failed; a linear probe on the stored
 BioCLIP features (`coralid.probe`, notebook 04) can learn Eilat's corals from a few hundred labels,
@@ -16,6 +16,13 @@ and the same labels give the first honest per-genus accuracy.
   Platygyra), 6 for every other genus, filled to 200 at random; never one of Assaf's test crops;
   each crop's inclusion probability recorded. A set of 200 is on Drive:
   `results_all/iou60_sta55_pts32/labeling/label_set_2026-12-20/` with the zip for labellers.
+- **Enlarged to 500 on 2026-12-23** (the lead's request): `--n 500 --extend label_set_2026-12-20`.
+  The same 200 crops come first under the same numbers (c001-c200), then 300 new ones, so labels
+  made on the first set still count and stopping after 200 still leaves a balanced set. Quotas
+  scale with the set: 50 per massive look-alike, 15 for every other genus (Galaxea has only 14).
+  On Drive: `labeling/label_set_2026-12-23/` and its `_for_labellers.zip` (56.9 MB, 432 photos).
+  Checked after the export: first 200 crops and pictures identical to the first set, 1,000
+  pictures, no key in the zip, no overlap with Assaf's test crops.
 - The labelling page (`index.html` in the set): two large pictures per crop (with surroundings and
   outline; close view), one tap per genus plus *another genus*, *not living hard coral*, *can't
   tell*; no model answer shown; works offline from the unzipped folder; answers kept in the
@@ -23,7 +30,8 @@ and the same labels give the first honest per-genus accuracy.
 - Notebook 07 (b) reads the returned CSVs into probe labels; notebook 04 trains and evaluates.
 
 **What to ask of Assaf's team:**
-- One expert labels all 200 (our estimate: 1-2 hours, in sittings of any length; progress is kept);
+- One expert labels all 500 (our estimate: 3-5 hours, in sittings of any length; progress is
+  kept), or several share them; the first 200 are a complete set by themselves;
   if a second person can, they label the same first 40, which tells how far the labels agree.
 - A short call first to show the page and agree on *can't tell* (better than a guess).
 

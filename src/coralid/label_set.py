@@ -2,7 +2,7 @@
 read the answers back as probe labels (proposed for 2027; `docs/future_work.md`).
 
 Every attempt to improve genus names without new labels failed (`docs/project_record.md`); the
-next route is about 200 blind expert labels from our own reef, used by the linear probe on the
+next route is a few hundred blind expert labels from our own reef, used by the linear probe on the
 stored BioCLIP features (`coralid.probe`). This module prepares that round:
 
 - `draw_label_set`: a stratified random draw of genus answers from a final table
